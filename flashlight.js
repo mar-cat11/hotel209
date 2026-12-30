@@ -37,10 +37,22 @@ export function createFlashlight(scene, camera) {
                          +step(19.8,flashWorld.z)*(1.-step(22.,flashWorld.z));
             flashLit*=mix(1.,.12,flashBlack*inCabinX*inCabinZ);
         ` : '';
+        // Latex, glass and foil also show the lamp itself, as a glint that travels with the player. userData.gloss: 0..1, or GLSL.
+        const glint=m.userData.gloss ? `
+            float flashHalf=max(0.,dot(flashSide,normalize(normalize(cameraPosition-flashWorld)-flashRay)));
+            flashLit+=vec3(1.,.93,.8)*flashCone*flashFall*flashGain*(${m.userData.gloss})*(5.*pow(flashHalf,260.)+.3*pow(flashHalf,20.));
+        ` : '';
         m.onBeforeCompile=shader=>{
           old?.(shader);Object.assign(shader.uniforms,uniforms);
           shader.vertexShader='varying vec3 flashWorld; varying vec3 flashNormal;\n'+shader.vertexShader;
-          shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nflashWorld=(modelMatrix*vec4(position,1.)).xyz; flashNormal=normalize(mat3(modelMatrix)*normal);');
+          shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+            #ifdef USE_SKINNING
+              flashNormal=objectNormal;   // posed by the bones, like transformed
+            #else
+              flashNormal=normal;
+            #endif
+            flashWorld=(modelMatrix*vec4(transformed,1.)).xyz; flashNormal=normalize(mat3(modelMatrix)*flashNormal);
+            #include <project_vertex>`);
           shader.fragmentShader='varying vec3 flashWorld; varying vec3 flashNormal; uniform float flashGain; uniform float flashBlack; uniform vec3 flashPosition; uniform vec3 flashDirection; uniform float flashRange;\n'+shader.fragmentShader;
           shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
             vec3 flashDelta=flashWorld-flashPosition;
@@ -49,13 +61,24 @@ export function createFlashlight(scene, camera) {
             float flashDot=dot(flashRay,flashDirection);
             float flashCone=smoothstep(.78,.995,flashDot)*.9+smoothstep(.55,.9,flashDot)*.06;
             float flashFall=pow(max(0.,1.-flashDistance/flashRange),2.)/(1.+.12*flashDistance*flashDistance);
-            float flashDiffuse=max(.08,dot(normalize(flashNormal),-flashRay));
+            #ifdef USE_NORMALMAP
+              vec3 flashSide=inverseTransformDirection(normal,viewMatrix);   // stitches and pile stand out
+            #else
+              vec3 flashSide=normalize(flashNormal);
+            #endif
+            #if defined(DOUBLE_SIDED) && !defined(USE_NORMALMAP)
+              if(!gl_FrontFacing)flashSide=-flashSide;   // thin cloth (pennants, curtains) is lit from either side
+            #endif
+            float flashDiffuse=max(.08,dot(flashSide,-flashRay));
             vec3 flashLit=diffuseColor.rgb*vec3(1.,.90,.73)*flashCone*flashFall*flashDiffuse*3.8*flashGain;
-            ${cabinResponse}
+            #ifdef USE_AOMAP
+              flashLit*=texture2D(aoMap,vAoMapUv).r;   // it casts no shadows: corners and gaps are dimmed by the baked map instead
+            #endif
+            ${glint}${cabinResponse}
             outgoingLight=mix(outgoingLight+flashLit, diffuseColor.rgb*.0018+flashLit, flashBlack);
             #include <opaque_fragment>`);
         };
-        m.customProgramCacheKey=()=> oldKey+'|flash-albedo-v3|cabin'+!!m.userData.liftCabinSurfaces;m.needsUpdate=true;
+        m.customProgramCacheKey=()=> oldKey+'|flash-albedo-v8|cabin'+!!m.userData.liftCabinSurfaces+'|gloss'+(m.userData.gloss??'');m.needsUpdate=true;
       }
     });
     if(blackout)applyBlackout();
@@ -70,7 +93,6 @@ export function createFlashlight(scene, camera) {
     if(!blackout||progress>=1)return;
     progress=Math.min(1,Math.max(0,(now-started)/3000));
     uniforms.flashBlack.value=progress;
-    document.body.style.setProperty('--blackout-progress',String(progress));
     if(scene.fog&&fogStart)scene.fog.color.copy(fogStart).lerp(fogEnd,progress);
     applyBlackout();
   }

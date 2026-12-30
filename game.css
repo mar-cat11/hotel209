@@ -56,7 +56,7 @@
 #chaseEnding button{font:inherit;font-size:15px;letter-spacing:.08em;padding:16px 24px;color:#ddd;background:transparent;border:1px solid #777;border-radius:4px}
 
 /* Capture blocks every gameplay control, including the mobile stick and debug UI. */
-.chaseEnded #gameUI,.chaseEnded #stick,.chaseEnded #tag,.chaseEnded #hint,.chaseEnded #top{visibility:hidden;pointer-events:none}
+.chaseEnded #gameUI,.chaseEnded #stick{visibility:hidden;pointer-events:none}
 #chaseEnding[data-phase=movie]{transition:none;touch-action:none}
 #chaseEnding button[hidden]{display:none}
 

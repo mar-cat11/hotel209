@@ -1,40 +1,30 @@
-import {LoadingManager, ImageLoader, Source, Texture} from 'three';
+import {LoadingManager, ImageLoader, ShaderChunk, Source, Texture} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {assetUrl} from './version.js';
+// Every baked light picture (textures/lm_*) holds the square root of the light, so that dark places keep fine steps:
+// stored plainly, the dim corridor ceiling broke up into coloured blotches. Squared again here, for all materials.
+const LIGHT='lightMapTexel.rgb * lightMapIntensity';
+if(!ShaderChunk.lights_fragment_maps.includes(LIGHT))throw new Error('three.js changed how it reads light maps');
+ShaderChunk.lights_fragment_maps=ShaderChunk.lights_fragment_maps.replace(LIGHT,'lightMapTexel.rgb * lightMapTexel.rgb * lightMapIntensity');
 const manager=new LoadingManager().setURLModifier(url=>/^(blob:|data:)/.test(url)||/[?&]v=/.test(url)?url:assetUrl(url));
 const decoder=new DRACOLoader(manager).setDecoderPath('./vendor/three/addons/libs/draco/gltf/').setWorkerLimit(2);
 export const gltfLoader=new GLTFLoader(manager).setDRACOLoader(decoder);
 export const loadGLTF=url=>gltfLoader.loadAsync(assetUrl(url));
 
 // One decoded image per URL. Sampler transforms belong to Texture, pixels to Source.
-const imageEntries=new Map();
-const imageLoader=new ImageLoader(manager);
-export function loadTexture(url,{maxSize=0,onLoad}={}) {
-  const key=new URL(manager.resolveURL(url),document.baseURI).href;
-  let entry=imageEntries.get(key);
+const images=new Map(), imageLoader=new ImageLoader(manager);
+export function loadTexture(url,{onLoad}={}) {
+  const key=new URL(manager.resolveURL(url),document.baseURI).href, texture=new Texture();
+  let entry=images.get(key);
   if(!entry){
-    entry={variants:new Map(),image:null};imageEntries.set(key,entry);
-    imageLoader.load(key,image=>{
-      entry.image=image;
-      for(const variant of entry.variants.values())finish(variant,image);
-    },undefined,()=>{imageEntries.delete(key);});
+    entry={source:new Source()};images.set(key,entry);
+    entry.loaded=imageLoader.loadAsync(key).then(image=>{entry.source.data=image;});
+    entry.loaded.catch(()=>images.delete(key));
   }
-  function finish(variant,image){
-    let pixels=image;
-    if(variant.maxSize&&Math.max(image.width,image.height)>variant.maxSize){
-      const scale=variant.maxSize/Math.max(image.width,image.height);
-      pixels=document.createElement('canvas');pixels.width=Math.round(image.width*scale);pixels.height=Math.round(image.height*scale);
-      const ctx=pixels.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(image,0,0,pixels.width,pixels.height);
-    }
-    variant.source.data=pixels;
-    for(const [texture,callback] of variant.pending){texture.needsUpdate=true;callback?.(texture);}
-    variant.pending.length=0;
-  }
-  let variant=entry.variants.get(maxSize);
-  if(!variant){variant={source:new Source(),maxSize,pending:[]};entry.variants.set(maxSize,variant);if(entry.image)finish(variant,entry.image);}
-  const texture=new Texture();texture.source=variant.source;
-  if(entry.image){texture.needsUpdate=true;if(onLoad)queueMicrotask(()=>onLoad(texture));}
-  else variant.pending.push([texture,onLoad]);
+  texture.source=entry.source;
+  entry.loaded.then(()=>{texture.needsUpdate=true;onLoad?.(texture);},()=>{});
   return texture;
 }
+// Resolves once every picture asked for so far can be drawn; rejects as soon as one of them cannot be read.
+export const texturesReady=()=>Promise.all([...images.values()].map(entry=>entry.loaded));

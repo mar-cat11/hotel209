@@ -1,20 +1,23 @@
+// The room key and the emergency-exit key (models/key205.glb, models/emergency.glb, made by work/keys/make_keys.py).
+// In a box in the dark nothing but a blurred hall lights them, so there every material also glows a little in its own colours.
 import {ownResources} from './resources.js';
 import {loadGLTF} from './loaders.js';
 import * as THREE from 'three';
-import {hallEnv} from './liftprops.js';
-let keySource;
-export function loadKeyModel(){
- if(!keySource)keySource=(async()=>{
-  return (await loadGLTF('models/key205.glb')).scene;
- })().catch(error=>{keySource=null;throw error;});
- return keySource;
+import {hallEnv} from './hallenv.js';
+const GLOW={Brass:.26,Tag:.45,Steel:.28,TagBody:.5,TagFace:.6};
+const sources=new Map();
+export function loadKeyModel(id){
+ if(!sources.has(id))sources.set(id,loadGLTF(`models/${id}.glb`).then(a=>a.scene).catch(error=>{sources.delete(id);throw error;}));
+ return sources.get(id);
 }
-// Brass key + oval 205 tag (real size ~8 cm key). Resolves to a Group; only the converted materials are owned.
-export async function buildHotelKey(renderer){
- const g=new THREE.Group();g.name='hotelKey205';
- const model=(await loadKeyModel()).clone(true),env=renderer?hallEnv(renderer):null,done=new Map();
- model.traverse(o=>{if(!o.isMesh)return;const conv=m=>{if(!done.has(m)){const tag=m.name==='Tag';
-  done.set(m,new THREE.MeshStandardMaterial({name:m.name,map:m.map,color:0xffffff,side:THREE.DoubleSide,metalness:tag?.55:.75,roughness:tag?.45:.34,envMap:env,envMapIntensity:tag?.7:1,emissive:0xffffff,emissiveMap:m.map,emissiveIntensity:tag?.5:.26}));}return done.get(m);};
-  o.material=Array.isArray(o.material)?o.material.map(conv):conv(o.material);});
- g.add(model);return ownResources(g);
+// Resolves to a Group that owns only its materials. lit: shown where the scene has lights of its own (held up, or drawn for the bag).
+export async function buildKey(id,renderer,lit=false){
+ const model=(await loadKeyModel(id)).clone(true),env=renderer?hallEnv(renderer):null,done=new Map();
+ model.traverse(o=>{if(!o.isMesh)return;
+  if(!done.has(o.material)){
+   const m=o.material.clone();
+   Object.assign(m,{envMap:env,emissive:m.map?new THREE.Color(1,1,1):m.color.clone(),emissiveMap:m.map,emissiveIntensity:lit?0:GLOW[m.name]});done.set(o.material,m);
+  }
+  o.material=done.get(o.material);});
+ return ownResources(model);
 }

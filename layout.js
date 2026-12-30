@@ -12,6 +12,13 @@ export const layout = {
     spawn: [3.1,20.9],
     clear: {minX:2.2,maxX:4.1,z:20.9,halfDepth:.65},
     grid: {step:.25,width:93,height:157,playerRadius:.22},
+    // The clown keeps pace: below walking speed (1.4 m/s) up close, faster the further it falls behind (gap = metres left on its path).
+    pace: {near:1.2,far:2.25,nearGap:4,farGap:8},
+    // Metres covered by one cycle of the clown's Walk and Rush clips; playback follows the distance moved, so the feet
+    // never slide. The two are mixed between the `mix` speeds (m/s).
+    walk: {stride:1.08,rushStride:1.52,mix:[1.4,2.1]},
+    // Footsteps fade out over `reach` metres of path; the chase music takes the BGM's place.
+    sound: {step:.95,reach:16,music:.5},
   },
   merry: {room:207,roomMargin:.3,doorReach:1.5,maxVolume:.75,falloff:1.6},
 };

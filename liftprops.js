@@ -1,27 +1,11 @@
 import {loadGLTF} from './loaders.js';
-import {buildPainting} from './paintingprops.js';
+import {hallEnv} from './hallenv.js';
 import * as THREE from 'three';
-import {buildPlatePickup} from './plateprops.js';
 
-// Elevator-hall props: brass medal panel and card-key reader.
-// One tiny shared environment gives both GLB brass and procedural props something to reflect.
+// Elevator-hall props: brass medal panel, card-key reader, call-button light, and the medals themselves.
 const rng = (seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(7);
 const canvas = (w, h) => {const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')];};
 const tex = (c, srgb = true) => {const t = new THREE.CanvasTexture(c); t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;};
-
-let sharedEnv;
-export function hallEnv(renderer) {
-  if (sharedEnv) return sharedEnv;
-  const [c, g] = canvas(256, 128);
-  const grad = g.createLinearGradient(0, 0, 0, 128);
-  grad.addColorStop(0, '#fff4e0'); grad.addColorStop(.35, '#a89478'); grad.addColorStop(.46, '#8c7660'); grad.addColorStop(.55, '#4a3c30'); grad.addColorStop(1, '#2a241e');
-  g.fillStyle = grad; g.fillRect(0, 0, 256, 128);
-  g.fillStyle = '#ffe2b0'; g.fillRect(0, 10, 256, 7);              // ceiling cove strip
-  g.fillStyle = 'rgba(255,225,170,.8)'; g.fillRect(150, 40, 40, 30); // soft light patch (door-side glow)
-  const pm = new THREE.PMREMGenerator(renderer);
-  sharedEnv = pm.fromEquirectangular(tex(c)).texture; pm.dispose();
-  return sharedEnv;
-}
 
 function brushed(w, h, base, spread, streaks = 2500, horizontal = true) {
   const [c, g] = canvas(w, h); g.fillStyle = base; g.fillRect(0, 0, w, h);
@@ -35,7 +19,12 @@ function brushed(w, h, base, spread, streaks = 2500, horizontal = true) {
 
 // Soft round glow for lit lamps / LED.
 let glowTex;
-const glow = () => glowTex ??= (() => {const [c, g] = canvas(64, 64), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return tex(c, false);})();
+function glow() {
+  if (glowTex) return glowTex;
+  const [c, g] = canvas(64, 64), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, alpha] of [[0, 1], [.25, .35], [1, 0]]) r.addColorStop(at, `rgba(255,255,255,${alpha})`);
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); return glowTex = tex(c, false);
+}
 function glowSprite(color, size) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({map: glow(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .0}));
   s.scale.set(size, size, 1); s.raycast = () => {}; return s;
@@ -101,12 +90,15 @@ export function buildMedalPanel(renderer, d) {
   return prop;
 }
 
-export function preloadLiftProps() {return loadMedallions();}
-
 export function buildCardReader(renderer, d) {
   const env = hallEnv(renderer), g = new THREE.Group();
   const W = .10, H = .22, T = .011, B = .006;
-  const rr = (w, h, r) => {const s = new THREE.Shape(); s.moveTo(-w / 2 + r, -h / 2); s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); return s;};
+  // A rectangle with round corners.
+  const rr = (w, h, r) => {
+    const s = new THREE.Shape(), x = w / 2, y = h / 2;
+    s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y);
+    s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return s;
+  };
   const frameShape = rr(W, H, .008); frameShape.holes.push(new THREE.Path(rr(W - 2 * B, H - 2 * B, .004).getPoints(8)));
   const metal = new THREE.MeshStandardMaterial({map: tex(brushed(128, 256, '#4a4743', .5, 900, false)), color: 0xe0dcd6, metalness: 1, roughness: .34, envMap: env, envMapIntensity: 1.8});
   metal.emissive = new THREE.Color(0x14120f);
@@ -115,7 +107,11 @@ export function buildCardReader(renderer, d) {
   // black glass with fine scratches
   const [sc, sg] = canvas(256, 512); sg.fillStyle = '#060607'; sg.fillRect(0, 0, 256, 512);
   const sh = sg.createLinearGradient(0, 0, 256, 512); sh.addColorStop(0, 'rgba(255,255,255,.10)'); sh.addColorStop(.45, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(255,255,255,.04)'); sg.fillStyle = sh; sg.fillRect(0, 0, 256, 512);
-  for (let i = 0; i < 46; i++) {sg.strokeStyle = `rgba(200,200,210,${.12 + rng() * .35})`; sg.lineWidth = .6 + rng() * .5; sg.beginPath(); const x = rng() * 256, y = rng() * 512, a = rng() * Math.PI, l = 10 + rng() * 70; sg.moveTo(x, y); sg.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); sg.stroke();}
+  for (let i = 0; i < 46; i++) {
+    sg.strokeStyle = `rgba(200,200,210,${.12 + rng() * .35})`; sg.lineWidth = .6 + rng() * .5; sg.beginPath();
+    const x = rng() * 256, y = rng() * 512, a = rng() * Math.PI, l = 10 + rng() * 70;
+    sg.moveTo(x, y); sg.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); sg.stroke();
+  }
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(W - 2 * B + .002, H - 2 * B + .002), new THREE.MeshStandardMaterial({map: tex(sc), color: 0xffffff, metalness: .1, roughness: .1, envMap: env, envMapIntensity: 1.8}));
   glass.position.z = .004 + T - .003; g.add(glass);
   const zf = .004 + T - .003;
@@ -153,7 +149,6 @@ export function buildMedallionPickup(renderer, d) {
   });
   return {group, ready, sync(state) {shown = !state.flags.includes(d.once); if (medal) medal.visible = shown;}};
 }
-export const LIFT_PROPS = {medallion: buildMedallionPickup, plate: (renderer,d) => buildPlatePickup(d,hallEnv(renderer)), painting: (renderer,d) => buildPainting(renderer,d,hallEnv(renderer)),  medalPanel: buildMedalPanel, cardReader: buildCardReader};
 
 // Call-button light is separate from device scale and follows story state.
 export function buildCallLamp(d) {

@@ -1,5 +1,4 @@
 import {loadTexture} from './loaders.js';
-import {assetUrl} from './version.js';
 import * as THREE from 'three';
 import {buildPlate} from './plateprops.js';
 
@@ -28,7 +27,7 @@ export function buildPainting(renderer, d, env) {
     box(.003,s,.014,x-s/2,y,.027,inner);box(.003,s,.014,x+s/2,y,.027,inner);
   }
   const panel=new THREE.Mesh(new THREE.ExtrudeGeometry(face,{depth:.014,bevelEnabled:false}),board);panel.position.z=.02;group.add(panel);
-  const sea=loadTexture(assetUrl('textures/painting_sea.jpg'));sea.colorSpace=THREE.SRGBColorSpace;sea.anisotropy=4;sea.repeat.x=(.404/.302)/(.864/.282);sea.offset.x=(1-sea.repeat.x)/2;
+  const sea=loadTexture('textures/painting_sea.jpg');sea.colorSpace=THREE.SRGBColorSpace;sea.anisotropy=4;sea.repeat.x=(.404/.302)/(.864/.282);sea.offset.x=(1-sea.repeat.x)/2;
   const ocean=new THREE.Mesh(new THREE.PlaneGeometry(.404,.302),new THREE.MeshStandardMaterial({map:sea,roughness:.95}));ocean.position.set(0,-.151,.034);group.add(ocean);
   box(.018,.64,.037,-.211,0,.025,wood);box(.018,.64,.037,.211,0,.025,wood);
   box(.404,.018,.037,0,.311,.025,wood);box(.404,.018,.037,0,-.311,.025,wood);

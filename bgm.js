@@ -5,22 +5,31 @@ let ctx = null;
 // app returns from the background, while AVAudioEngine pauses and resumes with the app like any other iOS game.
 const native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.HotelAudio : null;
 const sentVolume = {};
-const seUrls = {}, seBufs = {}, loops = {};   // loops: extra looping sounds whose volume the game sets (e.g. carousel)
-export function startBgm(url, volume = 0.45, se = {}, extraLoops = {}) {
+const seUrls = {}, seBufs = {}, loading = {}, loops = {};   // loops: extra looping sounds whose volume the game sets (e.g. carousel)
+export const BGM_VOLUME = 0.45;
+export function startBgm(url, volume = BGM_VOLUME, se = {}, extraLoops = {}) {
   if (native) { native.start({ bgm: { url, volume }, se, loops: extraLoops }).catch(e => console.error(e)); return; }
+  const bgm = loops.bgm ??= { url, buf: null, gain: null, vol: volume };
   for (const [k, u] of Object.entries(extraLoops)) loops[k] ??= { url: u, buf: null, gain: null, vol: 0 };
-  let buffer = null, started = false, building = null;
+  let started = false, building = null;
   Object.assign(seUrls, se);
-  const audio = async (c, u) => {
+  // Asked for once, however often the player taps while it loads; a failed one may be asked for again.
+  const load = async (c, u) => {
     const response = await fetch(u);
     if (!response.ok) throw new Error(`Audio HTTP ${response.status}: ${u}`);
     return c.decodeAudioData(await response.arrayBuffer());
   };
+  const audio = (c, u) => loading[u] ??= load(c, u).catch(error => { delete loading[u]; throw error; });
   const startLoop = async (l, c) => {
     l.buf ??= await audio(c, l.url);
     if (c !== ctx || document.hidden || l.gain) return;
     l.gain = c.createGain(); l.gain.gain.value = l.vol; l.gain.connect(c.destination);
     const s = c.createBufferSource(); s.buffer = l.buf; s.loop = true; s.connect(l.gain); s.start();
+  };
+  // The other loops and the one-shot sounds, as far as they are not there yet.
+  const startRest = c => {
+    for (const l of Object.values(loops)) if (!l.gain) startLoop(l, c).catch(() => {});
+    for (const [k, u] of Object.entries(seUrls)) if (!seBufs[k]) audio(c, u).then(b => { seBufs[k] = b; }).catch(() => {});
   };
   const drop = () => {
     const old = ctx; ctx = null; building = null;
@@ -32,14 +41,11 @@ export function startBgm(url, volume = 0.45, se = {}, extraLoops = {}) {
     const c = new (window.AudioContext || window.webkitAudioContext)();
     ctx = c; building = c;
     try {
-      buffer ??= await audio(c, url);
+      await startLoop(bgm, c);   // the BGM decides whether the context works; the other loops may fail alone
       if (c !== ctx || document.hidden) return;
-      const gain = c.createGain(); gain.gain.value = volume; gain.connect(c.destination);
-      const src = c.createBufferSource(); src.buffer = buffer; src.loop = true; src.connect(gain); src.start();
       await c.resume();
       if (c !== ctx || document.hidden) return;
-      for (const l of Object.values(loops)) startLoop(l, c).catch(() => {});
-      for (const [k, u] of Object.entries(seUrls)) if (!seBufs[k]) audio(c, u).then(b => { seBufs[k] = b; }).catch(() => {});
+      startRest(c);
     } catch (error) {
       if (c === ctx) drop();
       // A later user gesture retries failed network/decode/context creation.
@@ -51,10 +57,7 @@ export function startBgm(url, volume = 0.45, se = {}, extraLoops = {}) {
     if (!ctx) attempt();
     else {
       if (ctx.state !== 'running') ctx.resume().catch(() => {});
-      if (!building) {
-        for (const l of Object.values(loops)) if (!l.gain) startLoop(l, ctx).catch(() => {});
-        for (const [k, u] of Object.entries(seUrls)) if (!seBufs[k]) audio(ctx, u).then(b => { seBufs[k] = b; }).catch(() => {});
-      }
+      if (!building) startRest(ctx);
     }
   };
   ['pointerdown', 'keydown', 'touchend'].forEach(t => addEventListener(t, unlock, { capture: true, passive: true }));
@@ -71,7 +74,7 @@ export function playSe(name, volume = 1, rate = 1) {
   const g = ctx.createGain(); g.gain.value = volume; g.connect(ctx.destination);
   const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; s.connect(g); s.start();
 }
-// Set a looping sound's volume (0–1); eased so position updates don't click.
+// Set a looping sound's volume (0–1), including "bgm"; eased so position updates don't click.
 export function setLoopVolume(name, v) {
   if (native) { if (sentVolume[name] !== v) { sentVolume[name] = v; native.setLoopVolume({ name, volume: v }); } return; }
   const l = loops[name]; if (!l) return; l.vol = v;

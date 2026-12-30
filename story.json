@@ -88,6 +88,44 @@
       "fitPortrait": true
     },
     {
+      "id": "evacMap",
+      "label": "避難経路図",
+      "position": [
+        4.6,
+        1.61,
+        19.0
+      ],
+      "kind": "inspect",
+      "result": {},
+      "shape": "panel",
+      "rotation": 1.5708,
+      "hitSize": [
+        0.55,
+        0.76,
+        0.06
+      ],
+      "presentation": "event",
+      "messageLines": [],
+      "silentFinish": true,
+      "camera": {
+        "position": [
+          5.201,
+          1.61,
+          19.0
+        ],
+        "target": [
+          4.465,
+          1.61,
+          19.0
+        ],
+        "fov": 46
+      },
+      "fit": [
+        0.51,
+        0.72
+      ]
+    },
+    {
       "id": "courtyardWindow",
       "label": "209・中庭の窓",
       "position": [
@@ -490,7 +528,7 @@
       "shape": "panel",
       "rotation": 1.5707963267948966,
       "model": "medalPanel",
-      "wall": 0.04,
+      "wall": 0.137,
       "slots": [
         {
           "item": "star",
@@ -508,13 +546,13 @@
       "scale": 0.7,
       "callLamp": {
         "position": [
-          4.552,
+          4.4745,
           1.265,
           18.02
         ],
         "rotation": 1.5707963267948966,
         "size": [
-          0.08,
+          0.048,
           0.01,
           0.003
         ],
@@ -525,12 +563,12 @@
       "fitPortrait": true,
       "camera": {
         "position": [
-          5.61,
+          5.513,
           1.23,
           18.02
         ],
         "target": [
-          4.56,
+          4.463,
           1.23,
           18.02
         ],
@@ -601,10 +639,6 @@
       },
       "message": "ピエロが持っていたカードキーを手に入れた。",
       "model": "room205Clown",
-      "hideMaterials": [
-        "CircusCard",
-        "CircusCardChip"
-      ],
       "presentation": "item",
       "messageLines": [
         "カードキーがある",
@@ -647,7 +681,7 @@
         "取りますか？"
       ],
       "boxModel": "steelbox",
-      "itemModel": "key",
+      "itemModel": "emergency",
       "rotation": 1.5707963267948966,
       "unlockFlag": "bathCardUsed",
       "openedFlag": "bathBoxOpened",
@@ -678,17 +712,17 @@
       "shape": "panel",
       "rotation": 1.5707963267948966,
       "model": "cardReader",
-      "wall": 0.04,
+      "wall": 0.137,
       "ledFlag": "leftElevatorOpened",
       "callLamp": {
         "position": [
-          4.552,
+          4.4745,
           1.265,
           21.72
         ],
         "rotation": 1.5707963267948966,
         "size": [
-          0.08,
+          0.048,
           0.01,
           0.003
         ],
@@ -699,12 +733,12 @@
       "fitPortrait": true,
       "camera": {
         "position": [
-          5.25,
+          5.153,
           1.4,
           21.72
         ],
         "target": [
-          4.56,
+          4.463,
           1.4,
           21.72
         ],
@@ -987,12 +1021,13 @@
     "boxLocked": "小箱がある。開かないようだ。",
     "dialQuestion": "小箱にはダイヤル錠が付いている。回しますか？",
     "cardQuestion": "カードキーを使いますか？",
+    "toysNoise": "後ろから物音がしたようだ。",
     "clownWarning": "様子がおかしい。逃げなくては。",
     "clownInspect": "ピエロのぬいぐるみだ。",
     "platePlaced": "プレートをはめた。",
     "roomSealed": "開かない。誰かが中で押さえているようだ。",
     "room220Sealed": "開かない。向こう側から抑えられているようだ。",
-    "roomBroken": "鍵が壊れている。この部屋には入れないようだ。",
+    "roomBroken": "板が打ち付けられている。この部屋には入れないようだ。",
     "roomLocked": "鍵がかかっている。",
     "dialUnlocked": "鍵が開いた。",
     "clownReveal": "エレベーターにはピエロが乗っていた。",

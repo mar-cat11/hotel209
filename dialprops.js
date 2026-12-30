@@ -16,7 +16,21 @@ export function buildDialLock(renderer) {
  const print=new THREE.MeshBasicMaterial({map:texture});
  for(let i=0;i<4;i++){const pivot=new THREE.Group();pivot.position.set((i-1.5)*.022,0,.004);group.add(pivot);const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.017,.017,.019,80,1,false),[print,steel,steel]);wheel.rotation.z=-Math.PI/2;pivot.add(wheel);wheels.push(pivot);}
  for(const x of [-.041,.041]){const mark=new THREE.Mesh(new THREE.ConeGeometry(.0018,.003,3),new THREE.MeshBasicMaterial({color:0x682c22}));mark.rotation.z=x<0?-Math.PI/2:Math.PI/2;mark.position.set(x,0,.024);group.add(mark);}
- return {group,wheels,digits,latch,turn(i){if(animations.has(i))return false;digits[i]=(digits[i]+1)%10;animations.set(i,{from:wheels[i].rotation.x,time:performance.now()});return true;},update(){for(const [i,a] of animations){const k=Math.min(1,(performance.now()-a.time)/160);wheels[i].rotation.x=a.from-Math.PI/5*(1-(1-k)**3);if(k===1)animations.delete(i);}},sync(unlocked){latch.position.y=unlocked?.012:0;latch.rotation.z=unlocked?-.3:0;},get moving(){return animations.size>0;}};
+ return {
+  group,wheels,digits,latch,
+  turn(i){
+   if(animations.has(i))return false;
+   digits[i]=(digits[i]+1)%10;animations.set(i,{from:wheels[i].rotation.x,time:performance.now()});return true;
+  },
+  update(){
+   for(const [i,a] of animations){
+    const k=Math.min(1,(performance.now()-a.time)/160);wheels[i].rotation.x=a.from-Math.PI/5*(1-(1-k)**3);
+    if(k===1)animations.delete(i);
+   }
+  },
+  sync(unlocked){latch.position.y=unlocked?.012:0;latch.rotation.z=unlocked?-.3:0;},
+  get moving(){return animations.size>0;},
+ };
 }
 
 export function createDialControl({answer,prop,root,layer,camera,solved}) {

@@ -10,7 +10,7 @@ export function createInventoryThumbnails(data,gameRenderer){
   if(cache.has(id))return cache.get(id);
   const task=queue.then(async()=>{
    let source;try{
-   source=await buildPickupModel(id,data,gameRenderer);
+   source=await buildPickupModel(id,gameRenderer);
    if(!offscreen){offscreen=new THREE.WebGLRenderer({alpha:true,antialias:true});offscreen.setSize(256,256);offscreen.setPixelRatio(1);offscreen.outputColorSpace=THREE.SRGBColorSpace;offscreen.toneMapping=gameRenderer.toneMapping;offscreen.toneMappingExposure=1;}
    const renderer=offscreen;
     const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,.01,20);camera.position.z=2.2;
