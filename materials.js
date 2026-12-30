@@ -126,7 +126,7 @@ export function createMaterials(renderer, world, averages, tint) {
   function open(group) {
     if (!/^(corr|r\d+(_turned)?)$/.test(group)) return null;   // not baked for the courtyard, glass and lamps
     if (!opens.has(group)) {
-      const t = loadTexture(`textures/ao_${group}.jpg`);
+      const t = loadTexture(`textures/ao_${group}.jpg`, {gray: true});
       t.flipY = false; t.channel = 0; t.anisotropy = 4; opens.set(group, t);
     }
     return opens.get(group);

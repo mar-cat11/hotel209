@@ -1,4 +1,4 @@
-import {LoadingManager, ImageLoader, ShaderChunk, Source, Texture} from 'three';
+import {LoadingManager, ImageLoader, RedFormat, ShaderChunk, Source, Texture} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {assetUrl} from './version.js';
@@ -13,8 +13,9 @@ export const gltfLoader=new GLTFLoader(manager).setDRACOLoader(decoder);
 export const loadGLTF=url=>gltfLoader.loadAsync(assetUrl(url));
 
 // One decoded image per URL. Sampler transforms belong to Texture, pixels to Source.
+// gray: a black-and-white picture stays one in the graphics memory, where it takes a quarter of a coloured one.
 const images=new Map(), imageLoader=new ImageLoader(manager);
-export function loadTexture(url,{onLoad}={}) {
+export function loadTexture(url,{gray=false,onLoad}={}) {
   const key=new URL(manager.resolveURL(url),document.baseURI).href, texture=new Texture();
   let entry=images.get(key);
   if(!entry){
@@ -22,7 +23,7 @@ export function loadTexture(url,{onLoad}={}) {
     entry.loaded=imageLoader.loadAsync(key).then(image=>{entry.source.data=image;});
     entry.loaded.catch(()=>images.delete(key));
   }
-  texture.source=entry.source;
+  texture.source=entry.source;if(gray)texture.format=RedFormat;
   entry.loaded.then(()=>{texture.needsUpdate=true;onLoad?.(texture);},()=>{});
   return texture;
 }

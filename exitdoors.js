@@ -6,7 +6,7 @@ import {loadGLTF, loadTexture} from './loaders.js';
 
 export async function loadExitDoors(lightMapIntensity) {
   const {scene: model} = await loadGLTF('models/exit_door.glb');
-  const [light, open] = ['lm_exit', 'ao_exit'].map(name => {const t = loadTexture(`textures/${name}.jpg`); t.flipY = false; t.channel = 1; return t;});
+  const [light, open] = ['lm_exit', 'ao_exit'].map(name => {const t = loadTexture(`textures/${name}.jpg`, {gray: name === 'ao_exit'}); t.flipY = false; t.channel = 1; return t;});
   light.colorSpace = THREE.SRGBColorSpace;
   model.traverse(o => {
     if (!o.isMesh) return;

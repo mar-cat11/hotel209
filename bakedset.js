@@ -8,7 +8,7 @@ import {loadGLTF, loadTexture} from './loaders.js';
 // each material, by name (flashlight.js).
 export async function loadBakedSet(name, {intensity, tint, inLift = false, gloss = {}}) {
   const picture = (file, color) => {
-    const t = loadTexture(`textures/${file}.jpg`);
+    const t = loadTexture(`textures/${file}.jpg`, {gray: !color});
     t.flipY = false; t.channel = 1; t.anisotropy = 4; if (color) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
