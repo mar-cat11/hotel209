@@ -1,11 +1,10 @@
-import {loadGLTF} from './loaders.js';
-import {hallEnv} from './hallenv.js';
+import {loadGLTF, drawnTexture} from './loaders.js';
+import {reflections} from './reflections.js';
 import * as THREE from 'three';
 
 // Elevator-hall props: brass medal panel, card-key reader, call-button light, and the medals themselves.
 const rng = (seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(7);
 const canvas = (w, h) => {const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')];};
-const tex = (c, srgb = true) => {const t = new THREE.CanvasTexture(c); t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;};
 
 function brushed(w, h, base, spread, streaks = 2500, horizontal = true) {
   const [c, g] = canvas(w, h); g.fillStyle = base; g.fillRect(0, 0, w, h);
@@ -23,7 +22,7 @@ function glow() {
   if (glowTex) return glowTex;
   const [c, g] = canvas(64, 64), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   for (const [at, alpha] of [[0, 1], [.25, .35], [1, 0]]) r.addColorStop(at, `rgba(255,255,255,${alpha})`);
-  g.fillStyle = r; g.fillRect(0, 0, 64, 64); return glowTex = tex(c, false);
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); return glowTex = drawnTexture(c, THREE.NoColorSpace);
 }
 function glowSprite(color, size) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({map: glow(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .0}));
@@ -50,14 +49,14 @@ export function loadMedallions() {
   }
   return medallionAssets;
 }
-export function buildMedalPanel(renderer, d) {
+export function buildMedalPanel(d) {
   // Meshy GLB plate (preloaded behind the loading screen). Local origin = wall surface, +z into the hall.
   const group = new THREE.Group(), hit = hitBox(.45, .29, .045, .0225); group.add(hit);
   let active = {sync() {}}, latest = {inserted: {}, flags: []};
   const prop = {group, hit, plates:{}, centers:[[-.1352,-.0120],[-.0022,-.0119],[.1307,-.0121]], assetsReady: false, sync(state) {latest = state; active.sync(state);}};
   prop.ready = loadMedallions().then(([panel, cat, lodge, queen]) => {
     const body = new THREE.Group(); body.position.z = .004;
-    const env = hallEnv(renderer);
+    const env = reflections('hall');
     const prepare = source => {
       const copy = source.clone(true);
       copy.traverse(o => {if (o.isMesh) {
@@ -90,8 +89,8 @@ export function buildMedalPanel(renderer, d) {
   return prop;
 }
 
-export function buildCardReader(renderer, d) {
-  const env = hallEnv(renderer), g = new THREE.Group();
+export function buildCardReader(d) {
+  const env = reflections('hall'), g = new THREE.Group();
   const W = .10, H = .22, T = .011, B = .006;
   // A rectangle with round corners.
   const rr = (w, h, r) => {
@@ -100,7 +99,7 @@ export function buildCardReader(renderer, d) {
     s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return s;
   };
   const frameShape = rr(W, H, .008); frameShape.holes.push(new THREE.Path(rr(W - 2 * B, H - 2 * B, .004).getPoints(8)));
-  const metal = new THREE.MeshStandardMaterial({map: tex(brushed(128, 256, '#4a4743', .5, 900, false)), color: 0xe0dcd6, metalness: 1, roughness: .34, envMap: env, envMapIntensity: 1.8});
+  const metal = new THREE.MeshStandardMaterial({map: drawnTexture(brushed(128, 256, '#4a4743', .5, 900, false)), color: 0xe0dcd6, metalness: 1, roughness: .34, envMap: env, envMapIntensity: 1.8});
   metal.emissive = new THREE.Color(0x14120f);
   const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(frameShape, {depth: T, bevelEnabled: true, bevelThickness: .0012, bevelSize: .0012, bevelSegments: 2}), metal);
   frame.position.z = .004; g.add(frame);
@@ -112,7 +111,7 @@ export function buildCardReader(renderer, d) {
     const x = rng() * 256, y = rng() * 512, a = rng() * Math.PI, l = 10 + rng() * 70;
     sg.moveTo(x, y); sg.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); sg.stroke();
   }
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(W - 2 * B + .002, H - 2 * B + .002), new THREE.MeshStandardMaterial({map: tex(sc), color: 0xffffff, metalness: .1, roughness: .1, envMap: env, envMapIntensity: 1.8}));
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(W - 2 * B + .002, H - 2 * B + .002), new THREE.MeshStandardMaterial({map: drawnTexture(sc), color: 0xffffff, metalness: .1, roughness: .1, envMap: env, envMapIntensity: 1.8}));
   glass.position.z = .004 + T - .003; g.add(glass);
   const zf = .004 + T - .003;
   const surround = new THREE.Mesh(new THREE.BoxGeometry(.06, .017, .004), new THREE.MeshStandardMaterial({color: 0xd8d4ce, metalness: 1, roughness: .3, envMap: env, envMapIntensity: 2}));
@@ -131,8 +130,8 @@ export function buildCardReader(renderer, d) {
 
 function hitBox(w, h, depth, z) {const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), new THREE.MeshBasicMaterial({visible: false})); m.position.z = z; return m;}
 // Loose medallion lying face-up on furniture (pickup). Root sits on the surface; the GLB's +z face points up.
-export function buildMedallionPickup(renderer, d) {
-  const group = new THREE.Group(), env = hallEnv(renderer);
+export function buildMedallionPickup(d) {
+  const group = new THREE.Group(), env = reflections('hall');
   let shown = true, medal = null;
   const ready=loadMedallions().then(assets => {
     const copy = assets[{cat:1, lodge:2, queen:3}[d.motif ?? 'cat']].clone(true);

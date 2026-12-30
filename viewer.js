@@ -5,6 +5,7 @@ import {V} from './version.js';
 import {gltfLoader, loadTexture, texturesReady} from './loaders.js';
 import {loadStory} from './story.js';
 import {createSky} from './sky.js';
+import {createGraphics} from './graphics.js';
 import {createMaterials, addTileUV} from './materials.js';
 import {createDoors, leafSide} from './doors.js';
 import {createToys} from './toys.js';
@@ -24,13 +25,13 @@ import { createSight } from './sight.js';
 const $ = s => document.querySelector(s);
 const touch = navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse)').matches;
 const params = new URLSearchParams(location.search);
+const EXPOSURE = +(params.get('exp') ?? 1.25), CORRIDOR = +(params.get('corrx') ?? 1.7);   // the corridors are shown brighter than the rooms
 document.body.classList.toggle('touchUI', touch);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x02030a);
 const fogEnabled = params.get('fog') !== '0';
-const atmosphereFog = new THREE.Fog(0x030706, 3.5, 15);
-// Enable after environment captures so reflections match the comparison baseline.
+if (fogEnabled) scene.fog = new THREE.Fog(0x030706, 3.5, 15);
 function createFilmGrain() {
   if (params.get('grain') === '0') return;
   const layer = document.createElement('div'); layer.id = 'filmGrain';
@@ -63,19 +64,19 @@ function createFilmGrain() {
 let updateGrain;
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 9000);
 camera.rotation.order = 'YXZ';
-let renderer, world, sky, materials, doors, game, flashlight, chase, ready = false;
+let renderer, graphics, world, sky, materials, doors, game, flashlight, chase, ready = false;
 let yaw = 0, yawVel = 0, fwdVel = 0, sideVel = 0, checkPitch = 0, stepDist = 0, lookYaw = 0, lookPitch = 0;
 let pixelRatio = Math.min(devicePixelRatio || 1, 2);
 const keys = new Set();
 const joy = { active: false, id: null, x: 0, y: 0, cx: 0, cy: 0 };
 
-const applyVolume = () => setLevels(loudness[settings.bgm - 1], loudness[settings.se - 1]);
+const applyVolume = () => setLevels(loudness[settings.music], loudness[settings.effects]);
 applyVolume();
 // A changed volume is heard at once: the music by itself, the effects by the sound of a lock whenever the knob comes to rest
 // (not on the way, where a louder one would cover the one to judge).
 let sample;
 function settingChanged(name) {
-  applyVolume(); if (name !== 'se') return;
+  applyVolume(); if (name !== 'effects') return;
   clearTimeout(sample); sample = setTimeout(() => playSe('unlock'), 90);
 }
 // The first tap starts the music, so it is asked for before anything else.
@@ -117,20 +118,6 @@ async function loadChunk(url, key) {
 }
 const rooms = {};     // n -> {root, promise, door, inside}
 const courtyard = new THREE.Group(); courtyard.name = 'courtyard';   // walls, windows, curtains, trees (chunks/court.glb) and the garden (work/garden)
-function captureEnv(center, key, visibleRoots) {
-  try {
-    const cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
-    const cc = new THREE.CubeCamera(0.1, 9000, cube); cc.position.copy(center);
-    sky.around(center);
-    const saved = [];
-    for (const [n, r] of Object.entries(rooms)) if (r.root) { saved.push([r.root, r.root.visible]); r.root.visible = visibleRoots.includes(+n); }
-    cc.update(renderer, scene);
-    for (const [obj, v] of saved) obj.visible = v;
-    const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromCubemap(cube.texture).texture;
-    for (const m of materials.mirrors.get(key) ?? []) { m.envMap = env; m.needsUpdate = true; }
-    cube.dispose(); pm.dispose();
-  } catch (e) { console.warn('env capture failed', e); }
-}
 function ensureRoom(n) {
   const r = rooms[n]; if (r.promise) return r.promise;
   r.promise = (async () => {
@@ -138,7 +125,6 @@ function ensureRoom(n) {
     const root = await loadChunk(info.chunk, 'r' + n); root.visible = false; scene.add(root); r.root = root;
     if(n===207)await loadParty(root);
     await texturesReady();
-    const b = info.bounds; captureEnv(new THREE.Vector3((b[0] + b[2]) / 2 + (n == 209 ? -1.2 : 0), 1.2, (b[1] + b[3]) / 2), 'r' + n, [n]);
     r.loaded = true; return root;
   })().catch(error=>{if(r.root)scene.remove(r.root);r.root=null;r.promise=null;throw error;});
   return r.promise;
@@ -162,18 +148,21 @@ async function loadParty(root) {
   const party=await loadBakedSet('toys205',{intensity:world.lightMapIntensity*.25,tint:WB,gloss:SHINE});
   carousel=party.getObjectByName('carousel');carousel.matrixAutoUpdate=true;root.add(party);rooms[207].toys=createToys(party,root,[materials.open('r207'),materials.open('r207_turned')]);
 }
-let insideAny = false, expoNow = 1.9, sight = null;
+let insideAny = false, expoNow = EXPOSURE * CORRIDOR, sight = null;
 // Is any of these balls in the picture, walls aside?
 const lookFrustum = new THREE.Frustum(), lookMatrix = new THREE.Matrix4();
 const inPicture = balls => {lookFrustum.setFromProjectionMatrix(lookMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); return balls.some(b => lookFrustum.intersectsSphere(b));};
 // A doorway as points across its width, just inside the room.
 const doorway = room => {const d = world.doors.find(d => d.room === +room); return [.08, .3, .5, .7, .92].map(t => [0, 1].map(i => d.hinge[i] + (d.other[i] - d.hinge[i]) * t + d.inward[i] * .08));};
+// Rooms around the courtyard see each other through their windows and partly drawn curtains: they are shown together.
+const COURT = [201, 202, 220];
+// Shown now, or within a few steps of its door, if that can be opened.
+const nearDoor = n => {const c = rooms[n].door.center; return Math.hypot(camera.position.x - c[0], camera.position.z - c[1]) < 3.5 && game.opens('room' + world.labels[n]);};
+const isNear = place => place === 'court' ? courtyard.visible || COURT.some(nearDoor) : rooms[place].root.visible || nearDoor(place);
 function updateRooms() {
   sight ??= createSight(world);
   const p = camera.position; insideAny = false;
-  // Partly drawn curtains reveal the opposing interiors through their gaps.
-  // Keep those three interiors present while a guest is in a courtyard room.
-  const courtyardView = (p.x>8 && p.x<21.3 && p.z>=16 && p.z<=21.8) || [201, 202, 220].some(n => {
+  const courtyardView = (p.x>8 && p.x<21.3 && p.z>=16 && p.z<=21.8) || COURT.some(n => {
     const b = world.rooms[n].bounds;
     return p.x > b[0] && p.x < b[2] && p.z > b[1] && p.z < b[3];
   });
@@ -183,16 +172,15 @@ function updateRooms() {
     const b = info.bounds;
     const inside = p.x > b[0] - .3 && p.x < b[2] + .3 && p.z > b[1] - .3 && p.z < b[3] + .3;
     r.doorway ??= doorway(n);
-    r.root.visible = inside || ((r.door.t > 0 || r.door.open) && sight(p.x, p.z, r.doorway)) || (courtyardView && [201, 202, 220].includes(+n));
+    r.root.visible = inside || ((r.door.t > 0 || r.door.open) && sight(p.x, p.z, r.doorway)) || (courtyardView && COURT.includes(+n));
     r.bath.hit.parent.visible = r.root.visible;
     r.bath.pane.renderOrder = inside ? 5 : -.5;   // seen across the courtyard, the frosted glass is behind the curtains, not in front of them
     if (inside) insideAny = true;
   }
   game?.showDecor(points => sight(p.x, p.z, points), balls => balls.some(b => inPicture([b]) && sight(p.x, p.z, [[b.center.x, b.center.z]])));
   updateMerry();
-  // Courtyard rooms see each other through their windows: if any one is drawn (e.g. its door is open while the
-  // player stands in its doorway), draw all three so the view across the courtyard never loses furniture.
-  const court = [201, 202, 220].filter(n => rooms[n]?.root);
+  // If any one is drawn (e.g. its door is open while the player stands in its doorway), so are all three.
+  const court = COURT.filter(n => rooms[n]?.root);
   courtyard.visible = courtyardView || court.some(n => rooms[n].root.visible);   // seen only from these rooms
   if (court.some(n => rooms[n].root.visible)) for (const n of court) { rooms[n].root.visible = true; rooms[n].bath.hit.parent.visible = true; }
 }
@@ -212,7 +200,7 @@ async function initGameplay() {
   speak(document.documentElement.lang);
   await preloadProps();   // behind the loading screen
   const css=document.createElement('link');css.rel='stylesheet';css.href='game.css'+V;document.head.append(css);
-  const [liftDoor,exitLeaf]=await Promise.all([createLiftDoors(scene,renderer,world.lightMapIntensity),loadExitDoors(world.lightMapIntensity)]);
+  const [liftDoor,exitLeaf]=await Promise.all([createLiftDoors(scene,world.lightMapIntensity),loadExitDoors(world.lightMapIntensity)]);
   for(const d of data.specialDoors) {
     let o;
     if(d.type==='exit') {
@@ -320,10 +308,10 @@ function updateStick(e) {
 let gameTime = 0;
 let last = 0, frames = 0, acc = 0, fps = 0, roomTimer = 0;
 const YAW_RATE = Math.PI / 2;
-const EXPOSURE = +(params.get('exp') ?? 1.25), CORRIDOR = +(params.get('corrx') ?? 1.7);   // the corridors are shown brighter than the rooms
 function animate(now) {
+  if (document.hidden) return;   // iOS drops the graphics memory of an app that draws from the background
   if (sizedW !== innerWidth || sizedH !== innerHeight) resize();   // iOS sometimes skips resize events (toolbar / app switch)
-  const dt = Math.min((now - last) / 1000 || 0, 0.05); last = now;
+  const dt = recovering() ? 0 : Math.min((now - last) / 1000 || 0, 0.05); last = now;
   const gameDt=game?.timeStopped?0:dt;gameTime+=gameDt;
   sky.move(gameTime);
   if(!chase?.ended)game?.update(gameTime);
@@ -359,6 +347,7 @@ function animate(now) {
     if (acc >= 2) { fps = frames / acc; frames = 0; acc = 0; if (fps < 28 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - .25); resize(); } }
   }
   sky.around(camera.position);
+  if (ready && !recovering()) graphics.follow(now);
   flashlight?.update(game?.presentation.viewCamera ?? camera,now/1000,game?.liftEventActive ? .15 : 1);
   const movie=chase?.movie;
   renderer.render(movie?.scene ?? scene, movie?.camera ?? game?.presentation.viewCamera ?? camera);
@@ -376,17 +365,6 @@ function resize() {
 }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 150));
 visualViewport?.addEventListener('resize', resize); addEventListener('pageshow', () => setTimeout(resize, 50));
-// three.js uploads textures and compiles shaders the first time an object is drawn, which made phones stall when a
-// door first opened. Do both behind the loading screen; compile() covers hidden meshes too.
-async function prewarm() {
-  const textures = new Set();
-  scene.traverse(o => {
-    for (const m of [o.material ?? []].flat()) for (const v of [...Object.values(m), ...Object.values(m.uniforms ?? {}).map(u => u.value)])
-      if (v?.isTexture && !v.isRenderTargetTexture) textures.add(v);
-  });
-  for (const t of textures) renderer.initTexture(t);
-  await renderer.compileAsync(scene, camera);
-}
 function setLoad(p) { $('#lb').style.width = (p * 100) + '%'; }   // progress bar only; no per-room text
 
 async function init() {
@@ -397,7 +375,7 @@ async function init() {
   renderer.setTransparentSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || tPrio(a.material) - tPrio(b.material) || b.z - a.z || a.id - b.id);
   renderer.toneMapping = params.get('tm') === 'aces' ? THREE.ACESFilmicToneMapping : THREE.AgXToneMapping;
   renderer.toneMappingExposure = EXPOSURE;
-  document.body.prepend(renderer.domElement); resize(); bindPointer(renderer.domElement);
+  document.body.prepend(renderer.domElement); resize(); bindPointer(renderer.domElement); recoverGraphics(renderer.domElement);
   world = await (await fetch('scene.json' + V)).json();
   const averages = await (await fetch('textures/avg.json' + V)).json();
   materials = createMaterials(renderer, world, averages, WB);
@@ -408,40 +386,25 @@ async function init() {
   const [corr, court, ...sets] = await Promise.all([loadChunk(world.corridorChunk, 'corr'), loadChunk('chunks/court.glb', 'corr'), set('garden'), set('liftcab'), set('passage')]);
   courtyard.add(court, sets.shift()); scene.add(corr, courtyard, ...sets); for (const s of sets) s.traverse(o => {if (o.isMesh) solids.push(o);});
   setLoad(.35);
-  await loadHallProps(renderer, scene, world);
-  const roomDoors = await loadRoomDoors(renderer, scene, world, materials.doorLeaf);
+  await loadHallProps(scene, world);
+  const roomDoors = await loadRoomDoors(scene, world, materials.doorLeaf);
   for (const [i, d] of world.doors.entries()) {
     d.leaf = roomDoors.leaf(i, d.width, leafSide(d));
     rooms[d.room] = { door: doors.hinged(d), bath: doors.sliding(d.room, `${world.labels?.[d.room] ?? d.room}号室の浴室ドア`, d.bath, roomDoors.glass(i, d.room, d.bath)) };
   }
   buildSigns();
   createDoorProps(scene, world);
-  await texturesReady();
-  captureEnv(new THREE.Vector3(7.0, 1.3, 19.0), 'corr', []);
-  // Sequential decoding/cube captures keep startup GPU and memory peaks bounded.
-  const roomNumbers = Object.keys(world.rooms).map(Number);
-  for (const [i, n] of roomNumbers.entries()) {
-    setLoad(.35 + .6 * i / roomNumbers.length);
-    await ensureRoom(n);
-  }
-  // Before gameplay: a CONTINUE after the blackout darkens the fog colour while restoring (all env captures are done).
-  scene.fog = fogEnabled ? atmosphereFog : null;
+  const roomNumbers = Object.keys(world.rooms).map(Number); let loaded = 0;
+  await Promise.all(roomNumbers.map(async n => { await ensureRoom(n); setLoad(.35 + .4 * ++loaded / roomNumbers.length); }));
   await initGameplay();
   flashlight.register(scene);
-  setLoad(.95);
   updateGrain = createFilmGrain();
   await texturesReady();
-  await prewarm();
-  ready = true; setLoad(1);
-  // Into the game through black (index.html): the first frames take long, so they are drawn while the screen is dark.
-  const cover = $('#loading'), pause = ms => new Promise(r => setTimeout(r, ms));
-  cover.classList.add('dark'); await pause(800);
-  renderer.setAnimationLoop(animate); updateRooms();
-  requestAnimationFrame(() => requestAnimationFrame(async () => {
-    await pause(300); cover.classList.add('open');
-    if (!continueSave) game.queueObjective(1500);
-    await pause(1500); cover.remove();
-  }));
+  graphics = createGraphics({renderer, scene, camera, needed: isNear,
+    places: {court: [courtyard, ...COURT.map(n => rooms[n].root)], ...Object.fromEntries(roomNumbers.filter(n => !COURT.includes(n)).map(n => [n, [rooms[n].root]]))}});
+  updateRooms();
+  await graphics.warm(done => setLoad(.8 + .2 * done));
+  ready = true;
   if (params.has('check') || params.get('debug') === '1') window.hotelCheck = {
     ready: true, camera, world, doors: doors.list, rooms,
     setPose(x, z, yawDeg, pitchDeg = 0) { camera.position.x = x; camera.position.z = z; yaw = THREE.MathUtils.degToRad(yawDeg); checkPitch = THREE.MathUtils.degToRad(pitchDeg); yawVel = 0; fwdVel = 0; sideVel = 0; lookYaw = lookPitch = 0; updateRooms(); },
@@ -452,8 +415,28 @@ async function init() {
     pick: (x, y) => pickDoor(x, y)?.name,
     game, flashlight, specialDoors, chase, settings,
     move(dx,dz) {const p=moveCircle(camera.position.x,camera.position.z,dx,dz,world,[...doors.obstacles.values()]);camera.position.x=p[0];camera.position.z=p[1];updateRooms();return p;},
-    scene, renderer,
+    scene, renderer, sky,
   };
+  renderer.setAnimationLoop(animate);
+  await uncover(continueSave ? null : game.queueObjective);
+}
+// From the loading picture into the game through a short dip to black (index.html). The first frames take long: they are drawn
+// before it. Nobody can move until the cover is gone, and by then a new game shows its first objective, which stops the clock.
+const cover = $('#loading'), pause = ms => new Promise(r => setTimeout(r, ms)), frame = () => new Promise(requestAnimationFrame);
+addEventListener('keydown', e => { if (cover.isConnected) e.stopImmediatePropagation(); }, true);   // the cover itself takes the taps
+async function uncover(first) {
+  for (let i = 0; i < 3; i++) await frame();
+  cover.classList.add('dark'); await pause(350);
+  cover.classList.add('open'); await pause(750);
+  if (first) { first(); await frame(); await frame(); }
+  cover.remove();
+}
+// A phone may drop the graphics memory of an app in the background. three.js fills it again: all at once, behind the cover,
+// while the hotel stands still.
+const recovering = () => cover.isConnected && cover.classList.contains('again');
+function recoverGraphics(canvas) {
+  canvas.addEventListener('webglcontextlost', () => { if (!ready) return; cover.className = 'again'; document.body.append(cover); });
+  canvas.addEventListener('webglcontextrestored', async () => { if (!ready) return; await graphics.warm(); await uncover(); });
 }
 function start() {
   const english = document.documentElement.lang === 'en', screen = $('#loading'), label = $('#lt'); screen.classList.remove('title');

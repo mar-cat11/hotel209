@@ -3,14 +3,14 @@
 // window belongs to the game (callLamp in story.json).
 import * as THREE from 'three';
 import {loadGLTF, loadTexture} from './loaders.js';
-import {hallEnv} from './hallenv.js';
+import {reflections} from './reflections.js';
 
 const WALL = 4.46, LIFTS = [17.2, 20.9];   // metres
-export async function loadHallProps(renderer, scene, world) {
+export async function loadHallProps(scene, world) {
   const {scene: model} = await loadGLTF('models/door_lever.glb');
-  const metal = (name, color, roughness, gloss) => Object.assign(new THREE.MeshStandardMaterial({color, metalness: .85, roughness, envMap: hallEnv(renderer), envMapIntensity: .8}), {name, userData: {gloss}});
+  const metal = (name, color, roughness, gloss) => Object.assign(new THREE.MeshStandardMaterial({color, metalness: .85, roughness, envMap: reflections('hall'), envMapIntensity: .8}), {name, userData: {gloss}});
   const materials = {Satin: metal('HallSteel', 0x9b958c, .42, .5), Brass: metal('HallBrass', 0xe2b468, .34, .7), Dark: new THREE.MeshStandardMaterial({color: 0x070707, roughness: .5}),
-    Button: new THREE.MeshStandardMaterial({color: 0xb9b2a4, roughness: .4, envMap: hallEnv(renderer), envMapIntensity: .55})};
+    Button: new THREE.MeshStandardMaterial({color: 0xb9b2a4, roughness: .4, envMap: reflections('hall'), envMapIntensity: .55})};
   const place = (name, y, z, scale = 1) => {const o = model.getObjectByName(name).clone(true); o.position.set(WALL, y, z); o.scale.setScalar(scale); o.traverse(m => {if (m.isMesh) m.material = materials[m.material.name];}); scene.add(o);};
   for (const z of LIFTS) {place('CallPanel', 1.157, z + .82); place('Numeral2', 2.462, z, .72);}
   const plan = world.signs.find(s => s.png === 'evacuation'), bar = .014, w = plan.w + bar, h = plan.h + bar;

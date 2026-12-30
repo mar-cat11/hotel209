@@ -3,17 +3,17 @@
 // right half = second) and mirror a blurred hall.
 import * as THREE from 'three';
 import {loadGLTF, loadTexture} from './loaders.js';
-import {hallEnv} from './hallenv.js';
+import {reflections} from './reflections.js';
 
 export const SLIDE = .59;   // metres each leaf travels
 const X = 4.405, SPAN = 1.17, HEIGHT = 2.35, BOTTOM = -.08;   // metres; must match bake_lift.py
 const SHADE = .3;
-export async function createLiftDoors(scene, renderer, lightMapIntensity) {
+export async function createLiftDoors(scene, lightMapIntensity) {
   const {scene: model} = await loadGLTF('models/lift_door.glb'), light = loadTexture('textures/lm_lift.jpg');
   light.colorSpace = THREE.SRGBColorSpace; light.flipY = false; light.channel = 1;
   model.traverse(o => {
     if (!o.isMesh) return;
-    const m = o.material; m.envMap = hallEnv(renderer); m.lightMap = light;
+    const m = o.material; m.envMap = reflections('hall'); m.lightMap = light;
     // Brushed steel: cooler than the lamps that light it, or it reads as pale wood.
     if (m.name === 'DoorMetal') {m.metalness = .95; m.roughness = .55; m.color.setRGB(.84, 1, 1.25);}
     // The flashlight lights the bare colour (flashlight.js), so that is kept dark and the hall's own light raised to match.

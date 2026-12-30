@@ -1,16 +1,16 @@
-import {loadTexture} from './loaders.js';
+import {loadTexture, drawnTexture} from './loaders.js';
 import * as THREE from 'three';
 import {buildPlate} from './plateprops.js';
+import {reflections} from './reflections.js';
 
 // Local +z faces the room. Board holes are open geometry, with separate floors.
-export function buildPainting(renderer, d, env) {
-  const group = new THREE.Group();
-  const texture = c => {const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;};
+export function buildPainting(d) {
+  const group = new THREE.Group(), env = reflections('hall');
   const c=document.createElement('canvas');c.width=512;c.height=256;
   const ctx=c.getContext('2d');ctx.fillStyle='#c4a477';ctx.fillRect(0,0,512,256);
   let seed=203;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   for(let i=0;i<1500;i++){ctx.fillStyle=`rgba(${rand()>.5?'255,238,199':'79,48,24'},${.02+rand()*.05})`;ctx.fillRect(rand()*512,rand()*256,30+rand()*160,.5);}
-  const board=new THREE.MeshStandardMaterial({map:texture(c),roughness:.86});
+  const board=new THREE.MeshStandardMaterial({map:drawnTexture(c),roughness:.86});
   const wood=new THREE.MeshStandardMaterial({color:0x302016,roughness:.65});
   const inner=new THREE.MeshStandardMaterial({color:0x806344,roughness:.92});
   const box=(w,h,t,x,y,z,mat)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,t),mat);m.position.set(x,y,z);group.add(m);return m;};

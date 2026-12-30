@@ -1,4 +1,5 @@
 import {ownResources} from './resources.js';
+import {reflections} from './reflections.js';
 import * as THREE from 'three';
 
 // 64 mm square including bevel, 10 mm body; local +z is the relief face.
@@ -30,7 +31,7 @@ export function buildPlate(motif,env) {
   g.add(new THREE.Mesh(geo.body,brass),new THREE.Mesh(geo.rim,brass),new THREE.Mesh(geo.relief,glaze));
   return ownResources(g);
 }
-export function buildPlatePickup(d,env) {
-  const group=new THREE.Group(),tile=buildPlate(d.motif,env);tile.rotation.set(-Math.PI/2,0,d.plateAngle??0);group.add(tile);
+export function buildPlatePickup(d) {
+  const group=new THREE.Group(),tile=buildPlate(d.motif,reflections('hall'));tile.rotation.set(-Math.PI/2,0,d.plateAngle??0);group.add(tile);
   return {group,sync(state){tile.visible=!state.flags.includes(d.once);}};
 }

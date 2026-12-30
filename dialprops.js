@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import {drawnTexture} from './loaders.js';
 
 // Ten printed sectors wrap each cylinder; its axis runs across the box front.
-export function buildDialLock(renderer) {
+export function buildDialLock() {
  const group=new THREE.Group();group.name='dialLock';group.position.set(0,.095,.112);
  const brass=new THREE.MeshBasicMaterial({color:0xb79757}),edge=new THREE.MeshBasicMaterial({color:0x594327}),steel=new THREE.MeshBasicMaterial({color:0xc3c5be});
  const add=(size,pos,mat)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(...size),mat);m.position.set(...pos);group.add(m);return m;};
@@ -12,7 +13,7 @@ export function buildDialLock(renderer) {
  const c=document.createElement('canvas');c.width=1280;c.height=128;const ctx=c.getContext('2d');
  ctx.fillStyle='#eee9dc';ctx.fillRect(0,0,c.width,c.height);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 90px sans-serif';
  for(let i=0;i<=10;i++){ctx.fillStyle='#1d2427';ctx.save();ctx.translate(i*128,64);ctx.rotate(-Math.PI/2);ctx.fillText(String(i%10),0,0);ctx.restore();ctx.fillStyle='#aca79b';ctx.fillRect(i*128+62.5,0,1.5,128);}
- const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const texture=drawnTexture(c);texture.anisotropy=16;
  const print=new THREE.MeshBasicMaterial({map:texture});
  for(let i=0;i<4;i++){const pivot=new THREE.Group();pivot.position.set((i-1.5)*.022,0,.004);group.add(pivot);const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.017,.017,.019,80,1,false),[print,steel,steel]);wheel.rotation.z=-Math.PI/2;pivot.add(wheel);wheels.push(pivot);}
  for(const x of [-.041,.041]){const mark=new THREE.Mesh(new THREE.ConeGeometry(.0018,.003,3),new THREE.MeshBasicMaterial({color:0x682c22}));mark.rotation.z=x<0?-Math.PI/2:Math.PI/2;mark.position.set(x,0,.024);group.add(mark);}

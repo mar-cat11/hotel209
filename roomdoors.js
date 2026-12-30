@@ -3,15 +3,15 @@
 // assets/models/make_fittings.py).
 import * as THREE from 'three';
 import {loadGLTF, loadTexture} from './loaders.js';
-import {hallEnv} from './hallenv.js';
+import {reflections} from './reflections.js';
 
 const HEIGHT = 2.21, BOTTOM = -.01, THICK = .05, HANDLE = {y: .99, edge: .075}, PEEP = 1.5, GLASS = {bottom: .018, height: 2.182, thick: .012};   // metres; HEIGHT, BOTTOM and GLASS must match bake_doors.py
-export async function loadRoomDoors(renderer, scene, world, veneer) {
+export async function loadRoomDoors(scene, world, veneer) {
   const {scene: model} = await loadGLTF('models/door_lever.glb'), light = loadTexture('textures/lm_doors.jpg');
   light.colorSpace = THREE.SRGBColorSpace; light.channel = 1; light.generateMipmaps = false; light.minFilter = THREE.LinearFilter;
-  const satin = new THREE.MeshStandardMaterial({color: 0x6d655a, metalness: .85, roughness: .42, envMap: hallEnv(renderer), envMapIntensity: .55}); satin.name = 'DoorSatin'; satin.userData.gloss = .5;
+  const satin = new THREE.MeshStandardMaterial({color: 0x6d655a, metalness: .85, roughness: .42, envMap: reflections('hall'), envMapIntensity: .55}); satin.name = 'DoorSatin'; satin.userData.gloss = .5;
   const dark = new THREE.MeshStandardMaterial({color: 0x050505, roughness: .5, side: THREE.DoubleSide}); dark.name = 'DoorDark';
-  const black = new THREE.MeshStandardMaterial({color: 0x16171a, metalness: .3, roughness: .45, envMap: hallEnv(renderer), envMapIntensity: .5}); black.name = 'DoorBlack'; black.userData.gloss = .35;
+  const black = new THREE.MeshStandardMaterial({color: 0x16171a, metalness: .3, roughness: .45, envMap: reflections('hall'), envMapIntensity: .5}); black.name = 'DoorBlack'; black.userData.gloss = .35;
   model.traverse(o => {if (o.isMesh) o.material = {Dark: dark, Black: black}[o.material.name] ?? satin;});
   // A handle and a peephole on the face that looks along `out`; the handle reaches along `back` (unit vectors). Doors hung
   // the other way round get a mirror image.

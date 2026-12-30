@@ -10,7 +10,7 @@ export function createInventoryThumbnails(data,gameRenderer){
   if(cache.has(id))return cache.get(id);
   const task=queue.then(async()=>{
    let source;try{
-   source=await buildPickupModel(id,gameRenderer);
+   source=await buildPickupModel(id);
    if(!offscreen){offscreen=new THREE.WebGLRenderer({alpha:true,antialias:true});offscreen.setSize(256,256);offscreen.setPixelRatio(1);offscreen.outputColorSpace=THREE.SRGBColorSpace;offscreen.toneMapping=gameRenderer.toneMapping;offscreen.toneMappingExposure=1;}
    const renderer=offscreen;
     const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,.01,20);camera.position.z=2.2;
@@ -18,7 +18,9 @@ export function createInventoryThumbnails(data,gameRenderer){
     for(const [color,intensity,pos] of [[0xffe4bb,5,[2,3,4]],[0xaccfff,3,[-3,1,2]]]){const light=new THREE.DirectionalLight(color,intensity);light.position.fromArray(pos);scene.add(light);}
     const bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3());source.position.sub(bounds.getCenter(new THREE.Vector3()));
     const group=new THREE.Group();group.add(source);group.scale.setScalar(1/Math.max(size.x,size.y,size.z));group.rotation.set(.12,-.3,.04);scene.add(group);
-    renderer.render(scene,camera);return renderer.domElement.toDataURL('image/png');
+    renderer.render(scene,camera);const picture=renderer.domElement.toDataURL('image/png');
+    if(renderer.getContext().isContextLost())throw new Error('graphics lost while drawing '+id);   // an empty picture must not be kept
+    return picture;
    }finally{disposeOwned(source);}
   });cache.set(id,task);task.catch(()=>cache.delete(id));queue=task.catch(()=>{});return task;
  };

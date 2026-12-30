@@ -1,4 +1,4 @@
-import {LoadingManager, ImageLoader, RedFormat, ShaderChunk, Source, Texture} from 'three';
+import {LoadingManager, ImageLoader, RedFormat, ShaderChunk, Source, SRGBColorSpace, Texture, TextureLoader} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {assetUrl} from './version.js';
@@ -9,7 +9,15 @@ if(!ShaderChunk.lights_fragment_maps.includes(LIGHT))throw new Error('three.js c
 ShaderChunk.lights_fragment_maps=ShaderChunk.lights_fragment_maps.replace(LIGHT,'lightMapTexel.rgb * lightMapTexel.rgb * lightMapIntensity');
 const manager=new LoadingManager().setURLModifier(url=>/^(blob:|data:)/.test(url)||/[?&]v=/.test(url)?url:assetUrl(url));
 const decoder=new DRACOLoader(manager).setDecoderPath('./vendor/three/addons/libs/draco/gltf/').setWorkerLimit(2);
-export const gltfLoader=new GLTFLoader(manager).setDRACOLoader(decoder);
+// Safari keeps bitmaps and canvases in its graphics process, and iOS may end that while the app is in the background. Everything
+// comes back only from pictures the page itself holds: so the ones inside models are loaded as images, not as bitmaps (three.js's
+// choice), and what is drawn on a canvas is kept as plain pixels.
+export const gltfLoader=new GLTFLoader(manager).setDRACOLoader(decoder)
+  .register(parser=>{parser.textureLoader=new TextureLoader(manager);return {name:'images, not bitmaps'};});
+export function drawnTexture(canvas,colorSpace=SRGBColorSpace) {
+  const t=new Texture(canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height));
+  t.colorSpace=colorSpace;t.anisotropy=4;t.needsUpdate=true;return t;
+}
 export const loadGLTF=url=>gltfLoader.loadAsync(assetUrl(url));
 
 // One decoded image per URL. Sampler transforms belong to Texture, pixels to Source.

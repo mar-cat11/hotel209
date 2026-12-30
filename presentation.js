@@ -58,7 +58,7 @@ export function createPresentation({data, camera, renderer, ui}) {
     enter('ready'); renderMessage(text, lines.join('\n'), {highlight: name}); choices.hidden = false; select(0);
   }
   async function loadItem(id) {
-    const token = ++generation, source = await buildPickupModel(id, renderer);
+    const token = ++generation, source = await buildPickupModel(id);
     if (token !== generation) { disposeOwned(source); return; }
     const box = new THREE.Box3().setFromObject(source), size = box.getSize(new THREE.Vector3());
     source.position.sub(box.getCenter(new THREE.Vector3()));
@@ -176,14 +176,14 @@ export function createPresentation({data, camera, renderer, ui}) {
   };
 }
 const MEDALS = {star: 1, cat: 2, octopus: 3};   // which of loadMedallions(): the star is embossed with a cat, the cat with a lodge, the octopus with a queen
-export async function buildPickupModel(id, renderer) {
+export async function buildPickupModel(id) {
   if (id in MEDALS) {
     const medal = (await loadMedallions())[MEDALS[id]].clone(true);
     medal.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.metalness = .5; o.material.roughness = .32; } });
     return ownResources(medal);
   }
   if (['moon', 'island', 'ship'].includes(id)) return buildPlate(id, null);
-  if (id === 'card') return buildCard(renderer);
-  const key = await buildKey(id, renderer, true); if (id === 'key205') key.rotation.set(Math.PI / 2, 0, -.5);   // the room key is modelled lying flat
+  if (id === 'card') return buildCard();
+  const key = await buildKey(id, true); if (id === 'key205') key.rotation.set(Math.PI / 2, 0, -.5);   // the room key is modelled lying flat
   return new THREE.Group().add(key);
 }

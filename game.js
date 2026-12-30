@@ -9,7 +9,6 @@ import {createPresentation} from './presentation.js';
 import {createDialControl} from './dialprops.js';
 import {createPropDrag} from './propdrag.js';
 import {buildWelcomeSheet} from './hallprops.js';
-import {hallEnv} from './hallenv.js';
 import {buildEventProps, preloadClown} from './eventprops.js';
 import {buildBox, preloadBoxProps} from './boxprops.js';
 import {buildCard} from './cardprops.js';
@@ -19,8 +18,8 @@ import {buildMedalPanel, buildCardReader, buildMedallionPickup, buildCallLamp, l
 
 export const preloadProps = () => Promise.all([loadMedallions(), preloadBoxProps(), preloadClown()]);
 // Things lying about, and things on a wall: how each `model` of story.json is made.
-const PICKUPS = {medallion: buildMedallionPickup, plate: (renderer, d) => buildPlatePickup(d, hallEnv(renderer))};
-const WALL_PROPS = {painting: (renderer, d) => buildPainting(renderer, d, hallEnv(renderer)), medalPanel: buildMedalPanel, cardReader: buildCardReader};
+const PICKUPS = {medallion: buildMedallionPickup, plate: buildPlatePickup};
+const WALL_PROPS = {painting: buildPainting, medalPanel: buildMedalPanel, cardReader: buildCardReader};
 
 // Content lives in story.json; snapshots contain only gameplay state.
 export function createGame({inPicture, changeLanguage, settingChanged, save, playSe, beforeLeftLift, ending, data, scene, camera, rooms, doorObjects, jump, debug, canReach, renderer, flashlight}) {
@@ -31,14 +30,14 @@ export function createGame({inPicture, changeLanguage, settingChanged, save, pla
   document.body.append(ui);
   const caption = ui.querySelector('#caption');
   let liftEventActive = false, liftOpening = false, liftOpenedAt = null, liftMsgStep = 0;
-  let saidAt = 0, objectiveAt = null, doorMessage = false, captionChoice = null, captionDone = null, blackoutPhase = 'idle', blackoutAt = 0;
+  let saidAt = 0, objectiveAt = null, doorMessage = false, captionChoice = null, captionDone = null, saving = false, blackoutPhase = 'idle', blackoutAt = 0;
   const captionChoices=document.createElement("div");captionChoices.className="captionChoices presentationChoices";captionChoices.hidden=true;captionChoices.innerHTML=data.messages.captionChoices;caption.append(captionChoices);
   function endCaptionChoice(yes){const done=captionChoice;captionChoice=null;say('');if(yes)done?.();}
   for(const b of captionChoices.children)b.onclick=e=>{consume(e);endCaptionChoice(b.dataset.dialAnswer==='yes');};
   const say = (message, pause = true) => {
     const done = message ? null : captionDone; captionDone = null;
     doorMessage = !!message && pause; if (message) saidAt = performance.now();
-    caption.classList.remove('objective'); renderMessage(caption,message);
+    caption.classList.remove('objective','saved'); renderMessage(caption,message);
     if(captionChoice)caption.append(captionChoices);
     captionChoices.hidden = !captionChoice; caption.hidden = !message;
     done?.();
@@ -48,7 +47,7 @@ export function createGame({inPicture, changeLanguage, settingChanged, save, pla
   const consume = e => {e.preventDefault();e.stopImmediatePropagation();};
   document.addEventListener('pointerdown', e => {
     if (!doorMessage) {closingPointer = null; return;}
-    if (objectiveFading()) {consume(e); return;}
+    if (held()) {consume(e); return;}
     if(captionChoice && e.target.closest?.('.captionChoices'))return;
     closingPointer = e.pointerId;if(captionChoice)endCaptionChoice(false);else say(''); consume(e);
   }, true);
@@ -58,7 +57,7 @@ export function createGame({inPicture, changeLanguage, settingChanged, save, pla
   }, true);
   document.addEventListener('keydown', e => {
     if (!doorMessage) return;
-    consume(e);if(objectiveFading() || e.repeat)return;
+    consume(e);if(held() || e.repeat)return;
     const yes=['Enter','Space'].includes(e.code);
     if(captionChoice){if(yes || e.code==='Escape')endCaptionChoice(yes);}
     else if(yes)say('');
@@ -67,7 +66,7 @@ export function createGame({inPicture, changeLanguage, settingChanged, save, pla
   // Objectives: the current hint under an "Objective" heading, at the start of a new game and right after each
   // medallion or the flashlight is obtained. They wait until every pickup presentation and message has closed.
   const OBJECTIVE_ITEMS = ['star', 'octopus', 'cat', 'flashlight'], OBJECTIVE_FADE = 500;
-  const objectiveFading = () => caption.classList.contains('objective') && performance.now() - saidAt < OBJECTIVE_FADE;
+  const held = () => saving || caption.classList.contains('objective') && performance.now() - saidAt < OBJECTIVE_FADE;   // not to be closed yet
   const queueObjective = (delay = 0) => {objectiveAt = performance.now() + delay;};
   function showObjective() {
     if (objectiveAt === null || performance.now() < objectiveAt || !caption.hidden || doorMessage || presentation.active
@@ -123,7 +122,7 @@ export function createGame({inPicture, changeLanguage, settingChanged, save, pla
     if (debugPanel) debugPanel.querySelector('pre').textContent = JSON.stringify(state, null, 2);
   }
   function select(id) {if (id && !state.items.includes(id)) return false; state.selected = state.selected === id ? null : id; render(); return true;}
-  const eventFigure=buildEventProps(scene, rooms, data, renderer);
+  const eventFigure=buildEventProps(scene, rooms, data);
   const corridorDecor=createCorridorDecor(scene, rooms);
   const presentation = createPresentation({data, camera, renderer, ui});
   const thumbnail=createInventoryThumbnails(data,renderer);
@@ -138,8 +137,17 @@ export function createGame({inPicture, changeLanguage, settingChanged, save, pla
   hintButton.addEventListener('pointerdown',e=>e.stopPropagation());hintButton.onclick=e=>{consume(e);ask(data.messages.hintQuestion,()=>say(currentHint(),true));};   // the pause message freezes time until answered
   ui.append(hintButton);
   const ask=(question,yes)=>{captionChoice=yes;say(question,true);};
+  // Saving: a bar fills in a few uneven pulls, one to two seconds in all, where its message appears afterwards.
+  async function showSaving(){
+    say('');doorMessage=saving=true;
+    const bar=document.createElement('div'),fill=document.createElement('i');bar.className='saveBar';bar.append(fill);caption.append(bar);caption.hidden=false;
+    const pulls=3+Math.floor(Math.random()*3),around=i=>(i+.8*Math.random()-.4)/pulls;   // every stop lies somewhere around its even share
+    const stops=Array.from({length:pulls-1},(_,i)=>({transform:`scaleX(${around(i+1)})`,offset:around(i+1)}));
+    await fill.animate([{transform:'scaleX(0)'},...stops,{transform:'scaleX(1)'}].map(k=>({...k,easing:'cubic-bezier(.3,0,.2,1)'})),{duration:1100+700*Math.random(),fill:'forwards'}).finished;
+    saving=false;
+  }
   const settingsUI=createSettings({ui,data,changeLanguage,settingChanged,
-    save:()=>ask(data.messages.saveQuestion,()=>{save().then(ok=>{if(ok)say(data.messages.savedMessage,true);});}),
+    save:()=>ask(data.messages.saveQuestion,async()=>{const [saved]=await Promise.all([save(),showSaving()]);say(saved?data.messages.savedMessage:'');if(saved)caption.classList.add('saved');}),
     giveUp:()=>ask(data.messages.giveUpQuestion,()=>{const url=new URL(location.href);url.searchParams.delete('check');url.searchParams.delete('debug');location.replace(url);}),
     blocked:()=>ending()||doorMessage||presentation.active||inventoryPhase!=='closed'||blackoutPhase!=='idle'});
   function relabel(){
@@ -286,7 +294,7 @@ export function createGame({inPicture, changeLanguage, settingChanged, save, pla
   };
   // The card the clown holds up, its corner in the raised hand (placed by work/toys/make_room205.py); half as large again as a real one.
   function heldCard(){
-    const card=buildCard();card.name='clownHeldCard';card.scale.setScalar(1.5);card.position.set(9.692,.951,3.476);card.rotation.set(-.14,.1,-.09);
+    const card=buildCard(false);card.name='clownHeldCard';card.scale.setScalar(1.5);card.position.set(9.692,.951,3.476);card.rotation.set(-.14,.1,-.09);
     return card;
   }
   // Everything in story.json that can be looked at, opened or taken: a group at its place, what is seen of it, and the
@@ -297,10 +305,10 @@ export function createGame({inPicture, changeLanguage, settingChanged, save, pla
     const o={root,def:d,id:d.id,name:d.label,kind:'interactable',toggle:()=>interact(d.id)};
     if(pickup || ['dialBox','bathSlot'].includes(d.id))setDown(d);
     root.position.fromArray(d.position);root.rotation.y=d.rotation??0;
-    if(d.model==='box203')o.prop=buildBox(renderer,d);
-    else if(pickup)o.prop=pickup(renderer,d);
+    if(d.model==='box203')o.prop=buildBox(d);
+    else if(pickup)o.prop=pickup(d);
     else if(onWall){   // local +z faces into the hall, d.wall = distance from position to the wall
-      o.prop=onWall(renderer,d);o.prop.group.position.z=-(d.wall ?? 0);o.prop.group.scale.setScalar(d.scale ?? 1);
+      o.prop=onWall(d);o.prop.group.position.z=-(d.wall ?? 0);o.prop.group.scale.setScalar(d.scale ?? 1);
       if(d.callLamp){o.call=buildCallLamp(d.callLamp);scene.add(o.call.group);}
     }
     else if(d.model==='room205Clown'){
@@ -412,6 +420,7 @@ export function createGame({inPicture, changeLanguage, settingChanged, save, pla
     ready:Promise.all([...objects.values()].map(o=>o.prop?.ready)),
     update,interact,select,unlock,say,queueObjective,has,relabel,restore,debugStartChase,
     objects,presentation,corridorDecor,showDecor:corridorDecor.show,eventFigure,paintingDrag,medallionDrag,dialControl,
+    opens:id=>{const d=data.doors[id];return !d || !d.broken && (state.flags.includes(d.unlockFlag) || has(d.requires));},   // a door the player could open now
     reachable:id=>{const d=objects.get(id)?.def;return !!d && canReach(d.position,d.room);},
     snapshot:()=>structuredClone(state),
     onEvent:fn=>listeners.add(fn),

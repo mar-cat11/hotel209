@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="hotel-version" content="20261230sea1">
+<meta name="hotel-version" content="20261230bar1">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d12">
 <title>Hotel 209</title>
@@ -13,9 +13,10 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:no
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;padding-bottom:calc(env(safe-area-inset-bottom) + 11vh);background:linear-gradient(#0000 55%,#000c 92%),var(--opening-image) center/cover no-repeat,#07080c;font-size:14px;letter-spacing:.14em;text-shadow:0 1px 6px #000;z-index:5}
 /* Loaded: the picture sinks into black, then the black opens onto the game (viewer.js). */
-#loading::after{content:"";position:absolute;inset:0;background:#000;opacity:0;transition:opacity .75s ease-in;pointer-events:none}
+#loading::after{content:"";position:absolute;inset:0;background:#000;opacity:0;transition:opacity .35s ease-in;pointer-events:none}
 #loading.dark::after{opacity:1}
-#loading.open{opacity:0;pointer-events:none;transition:opacity 1.5s cubic-bezier(.35,0,.35,1)}
+#loading.open{opacity:0;transition:opacity .75s ease-in-out}   /* still in front: it takes the taps until it is gone */
+#loading.again{background:#000}#loading.again>:not(#lt){display:none}   /* the graphics memory is filled again (viewer.js) */
 @media (min-aspect-ratio:3/4){#loading{background:linear-gradient(#0000 55%,#000c 92%),var(--opening-image) center/contain no-repeat,#07080c}}
 #loading .bar{width:min(60vw,260px);height:2px;background:#ffffff22;overflow:hidden}
 #loading .bar i{display:block;height:100%;width:0;background:#e9c58f;transition:width .2s}
@@ -32,7 +33,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 // Change only hotel-version above for a release. Exact URL mappings also cover relative addon imports.
 const hotelVersion='?v='+encodeURIComponent(document.querySelector('meta[name="hotel-version"]').content);
 const imports={};
-for(const path of ["bakedset.js", "bgm.js", "boxprops.js", "cardprops.js", "collision.js", "corridordecor-data.js", "corridordecor.js", "dialprops.js", "doorprops.js", "doors.js", "endings.js", "eventprops.js", "exitdoors.js", "flashlight.js", "game.js", "hallenv.js", "hallprops.js", "inventory.js", "keyprops.js", "layout.js", "liftdoors.js", "liftprops.js", "loaders.js", "materials.js", "message-text.js", "paintingprops.js", "plateprops.js", "presentation.js", "propdrag.js", "resources.js", "roomdoors.js", "save.js", "settings.js", "sight.js", "sky.js", "story.js", "toys.js", "version.js", "viewer.js", "zombie.js", "vendor/three/three.module.js", "vendor/three/three.core.js", "vendor/three/addons/utils/SkeletonUtils.js", "vendor/three/addons/utils/BufferGeometryUtils.js", "vendor/three/addons/libs/draco/gltf/draco_decoder.js", "vendor/three/addons/libs/draco/gltf/draco_wasm_wrapper.js", "vendor/three/addons/loaders/GLTFLoader.js", "vendor/three/addons/loaders/DRACOLoader.js"]){imports['./'+path]='./'+path+hotelVersion;if(path.startsWith('vendor/three/addons/'))imports['three/addons/'+path.slice('vendor/three/addons/'.length)]='./'+path+hotelVersion;}
+for(const path of ["bakedset.js", "bgm.js", "boxprops.js", "cardprops.js", "collision.js", "corridordecor-data.js", "corridordecor.js", "dialprops.js", "doorprops.js", "doors.js", "endings.js", "eventprops.js", "exitdoors.js", "flashlight.js", "game.js", "graphics.js", "hallprops.js", "inventory.js", "keyprops.js", "layout.js", "liftdoors.js", "liftprops.js", "loaders.js", "materials.js", "message-text.js", "paintingprops.js", "plateprops.js", "presentation.js", "propdrag.js", "reflections.js", "resources.js", "roomdoors.js", "save.js", "settings.js", "sight.js", "sky.js", "story.js", "toys.js", "version.js", "viewer.js", "zombie.js", "vendor/three/three.module.js", "vendor/three/three.core.js", "vendor/three/addons/utils/SkeletonUtils.js", "vendor/three/addons/utils/BufferGeometryUtils.js", "vendor/three/addons/libs/draco/gltf/draco_decoder.js", "vendor/three/addons/libs/draco/gltf/draco_wasm_wrapper.js", "vendor/three/addons/loaders/GLTFLoader.js", "vendor/three/addons/loaders/DRACOLoader.js"]){imports['./'+path]='./'+path+hotelVersion;if(path.startsWith('vendor/three/addons/'))imports['three/addons/'+path.slice('vendor/three/addons/'.length)]='./'+path+hotelVersion;}
 imports.three='./vendor/three/three.module.js'+hotelVersion;
 imports['three/addons/']='./vendor/three/addons/';
 const map=document.createElement('script');map.type='importmap';map.textContent=JSON.stringify({imports});document.head.append(map);

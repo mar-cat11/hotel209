@@ -81,4 +81,6 @@
 .settingsRow{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:20px 0;font-size:15px}.settingsRow>span{width:100%}.settingsRow input{flex:1;min-width:0;accent-color:#c0ad88;touch-action:pan-x}.settingsRow output{width:16px;text-align:center}
 @media(max-height:780px){.settingsRow{margin:15px 0}.settingsRow>span{width:36%}}   /* low screens: label and slider share a line, so Close stays in view */
 .settingsLanguage{display:flex;gap:10px}#privacyLink{display:block;margin-top:18px;text-align:center;font-size:12px;color:#9a9484}.settingsActions{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:26px}#gameUI .settingsActions button{min-width:180px;padding:10px 12px;font-size:14px}#gameUI .settingsActions #settingsClose{margin-top:6px;border-color:transparent;background:none}
-#caption.objective{animation:objectiveIn .5s ease-out both}@keyframes objectiveIn{from{opacity:0}}#caption .objectiveLabel{font-size:.72em;letter-spacing:.12em;color:#c0ad88}
+#caption.objective{animation:objectiveIn .5s ease-out both}@keyframes objectiveIn{from{opacity:0}}#caption.saved{animation:objectiveIn .3s ease-out both}
+.saveBar{width:min(60vw,260px);height:6px;margin:11px 0 12px;background:#0b0908cc;box-shadow:0 0 0 1px #c0ad8880,0 1px 5px #000}.saveBar i{display:block;height:100%;background:#e9c58f;transform-origin:left}
+#caption .objectiveLabel{font-size:.72em;letter-spacing:.12em;color:#c0ad88}

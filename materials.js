@@ -2,6 +2,7 @@
 // spot is (textures/ao_*), wear and grime.
 import * as THREE from 'three';
 import {loadTexture} from './loaders.js';
+import {reflections, BRIGHTEST} from './reflections.js';
 
 const DEFS = {
   Floor:    { map: ['floor_planks', 1.92, 1.8], albedo: [.47, .39, .31], rough: .38, env: .7, wear: .06 },
@@ -102,7 +103,6 @@ export function addTileUV(geo) {
 // averages: the mean colour of each picture, so that `albedo` above is what is seen. tint: the building's white balance.
 export function createMaterials(renderer, world, averages, tint) {
   const made = new Map(), tiles = new Map(), lights = new Map(), opens = new Map();
-  const mirrors = new Map();   // chunk -> its materials that mirror their surroundings
 
   // A tiling picture, w by h metres.
   function tile(name, w, h, turned = false) {
@@ -179,8 +179,8 @@ export function createMaterials(renderer, world, averages, tint) {
     }
     if (d.metal) m.color.setRGB(...d.albedo);
     else { m.color.setRGB(...color.map((v, i) => v * tint[i])); Object.assign(m, lit(group)); }
-    m.envMapIntensity = d.env ?? 0; m.userData.gloss = d.gloss;   // glints in the flashlight (flashlight.js)
-    if (d.env) { if (!mirrors.has(chunk)) mirrors.set(chunk, []); mirrors.get(chunk).push(m); }
+    if (d.env) { m.envMap = reflections(chunk); m.envMapIntensity = d.env * BRIGHTEST; }
+    m.userData.gloss = d.gloss;   // glints in the flashlight (flashlight.js)
     addWear(m, d.wear ?? 0, d.kind ?? 0);
     return m;
   }
@@ -206,5 +206,5 @@ export function createMaterials(renderer, world, averages, tint) {
     m.emissive.setRGB(...[.010, .0062, .0021].map((v, i) => v / mean[i])); m.emissiveMap = m.map;
     return m;
   }
-  return {material, light, open, doorLeaf, mirrors};
+  return {material, light, open, doorLeaf};
 }

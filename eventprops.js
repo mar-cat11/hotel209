@@ -19,7 +19,7 @@ export function preloadClown(){
  return clownAsset;
 }
 // Shared world landmarks; silhouettes remain inexpensive.
-export function buildEventProps(scene,rooms,data,renderer){
+export function buildEventProps(scene,rooms,data){
  const dark=new THREE.MeshBasicMaterial({color:0x080f16});
  const figure=new THREE.Group();figure.name='eventClown';figure.position.set(19.15,0,22.25);figure.rotation.y=Math.PI;rooms[220].root.add(figure);
  preloadClown().then(asset=>{
@@ -31,10 +31,10 @@ export function buildEventProps(scene,rooms,data,renderer){
  // The lit cloth that shows the shadow: between the window's sashes (their inner face is at z 21.848) and the real sheer behind
  // it (court_detail.py; its folds reach forward to 21.91), over the whole width of the glass.
  const curtainPos=new THREE.Vector3(19.30,1.27,21.872),CLOTH=[3.32,2.40],SHADOW=2.40;
- // A small one-time shadow capture, softened on the fabric: no per-frame extra pass.
- const shadowTarget=new THREE.WebGLRenderTarget(128,256,{depthBuffer:true});
+ // His shadow on the cloth, softened by its shader: a ready picture (work/bake_env.mjs).
+ const shadow=loadTexture('textures/clown_shadow.png',{gray:true});shadow.generateMipmaps=false;shadow.minFilter=THREE.LinearFilter;
  const hazeMaterial=new THREE.ShaderMaterial({name:'220CurtainHaze',
-  uniforms:{shadowMap:{value:shadowTarget.texture}},side:THREE.DoubleSide,transparent:false,depthWrite:true,
+  uniforms:{shadowMap:{value:shadow}},side:THREE.DoubleSide,transparent:false,depthWrite:true,
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`uniform sampler2D shadowMap;varying vec2 vUv;const float WIDTH=${CLOTH[0].toFixed(2)},SHADOW=${SHADOW.toFixed(2)};
    void main(){float shadow=0.,x=(vUv.x-.5)*WIDTH;vec2 at=vec2(x/SHADOW+.5,vUv.y);for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){
@@ -50,15 +50,6 @@ export function buildEventProps(scene,rooms,data,renderer){
  });
  const hazeCloth=new THREE.PlaneGeometry(...CLOTH);
  const haze=new THREE.Mesh(hazeCloth,hazeMaterial);haze.name='220CurtainHaze';haze.position.copy(curtainPos);scene.add(haze);figure.userData.haze=haze;
- preloadClown().then(()=>{
-  const shadowScene=new THREE.Scene();shadowScene.background=new THREE.Color(0xffffff);
-  shadowScene.overrideMaterial=new THREE.MeshBasicMaterial({color:0x000000});
-  const shadowCamera=new THREE.OrthographicCamera(-1.20,1.20,1.20,-1.20,.01,5);
-  shadowCamera.position.set(19.30,1.27,20.5);shadowCamera.lookAt(19.30,1.27,22.25);
-  shadowScene.add(figure);shadowScene.updateMatrixWorld(true);
-  const previous=renderer.getRenderTarget();renderer.setRenderTarget(shadowTarget);renderer.render(shadowScene,shadowCamera);renderer.setRenderTarget(previous);
-  rooms[220].root.add(figure);shadowScene.overrideMaterial.dispose();
- });
  // A thin round beam from a to b.
  const branch=(group,a,b,r)=>{
   const from=new THREE.Vector3(...a),to=new THREE.Vector3(...b),along=to.clone().sub(from);

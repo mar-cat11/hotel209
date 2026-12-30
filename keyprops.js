@@ -3,7 +3,7 @@
 import {ownResources} from './resources.js';
 import {loadGLTF} from './loaders.js';
 import * as THREE from 'three';
-import {hallEnv} from './hallenv.js';
+import {reflections} from './reflections.js';
 const GLOW={Brass:.26,Tag:.45,Steel:.28,TagBody:.5,TagFace:.6};
 const sources=new Map();
 export function loadKeyModel(id){
@@ -11,8 +11,8 @@ export function loadKeyModel(id){
  return sources.get(id);
 }
 // Resolves to a Group that owns only its materials. lit: shown where the scene has lights of its own (held up, or drawn for the bag).
-export async function buildKey(id,renderer,lit=false){
- const model=(await loadKeyModel(id)).clone(true),env=renderer?hallEnv(renderer):null,done=new Map();
+export async function buildKey(id,lit=false){
+ const model=(await loadKeyModel(id)).clone(true),env=reflections('hall'),done=new Map();
  model.traverse(o=>{if(!o.isMesh)return;
   if(!done.has(o.material)){
    const m=o.material.clone();
