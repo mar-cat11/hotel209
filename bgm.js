@@ -4,13 +4,13 @@ let ctx = null;
 // The iOS app plays sound natively (HotelAudio plugin in ios_app): Web Audio in its WebView can stay silent after the
 // app returns from the background, while AVAudioEngine pauses and resumes with the app like any other iOS game.
 const native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.HotelAudio : null;
-const sentVolume = {};
-const seUrls = {}, seBufs = {}, loading = {}, loops = {};   // loops: extra looping sounds whose volume the game sets (e.g. carousel)
+const seUrls = {}, seBufs = {}, loading = {}, loops = {};   // loops: the BGM and the other looping sounds; vol is what the game sets (e.g. carousel)
+const level = { bgm: 1, se: 1 };   // the player's volume for everything that loops and for the one-shot sounds
 export const BGM_VOLUME = 0.45;
 export function startBgm(url, volume = BGM_VOLUME, se = {}, extraLoops = {}) {
-  if (native) { native.start({ bgm: { url, volume }, se, loops: extraLoops }).catch(e => console.error(e)); return; }
   const bgm = loops.bgm ??= { url, buf: null, gain: null, vol: volume };
   for (const [k, u] of Object.entries(extraLoops)) loops[k] ??= { url: u, buf: null, gain: null, vol: 0 };
+  if (native) { native.start({ bgm: { url, volume: volume * level.bgm }, se, loops: extraLoops }).catch(e => console.error(e)); return; }
   let started = false, building = null;
   Object.assign(seUrls, se);
   // Asked for once, however often the player taps while it loads; a failed one may be asked for again.
@@ -23,7 +23,7 @@ export function startBgm(url, volume = BGM_VOLUME, se = {}, extraLoops = {}) {
   const startLoop = async (l, c) => {
     l.buf ??= await audio(c, l.url);
     if (c !== ctx || document.hidden || l.gain) return;
-    l.gain = c.createGain(); l.gain.gain.value = l.vol; l.gain.connect(c.destination);
+    l.gain = c.createGain(); l.gain.gain.value = l.vol * level.bgm; l.gain.connect(c.destination);
     const s = c.createBufferSource(); s.buffer = l.buf; s.loop = true; s.connect(l.gain); s.start();
   };
   // The other loops and the one-shot sounds, as far as they are not there yet.
@@ -69,6 +69,7 @@ export function startBgm(url, volume = BGM_VOLUME, se = {}, extraLoops = {}) {
 }
 // Play a one-shot SE; silently skipped until audio is unlocked and the sound is decoded.
 export function playSe(name, volume = 1, rate = 1) {
+  volume *= level.se;
   if (native) { native.playSe({ name, volume, rate }); return; }
   const buf = seBufs[name]; if (!ctx || ctx.state !== 'running' || !buf) return;
   const g = ctx.createGain(); g.gain.value = volume; g.connect(ctx.destination);
@@ -76,7 +77,16 @@ export function playSe(name, volume = 1, rate = 1) {
 }
 // Set a looping sound's volume (0–1), including "bgm"; eased so position updates don't click.
 export function setLoopVolume(name, v) {
-  if (native) { if (sentVolume[name] !== v) { sentVolume[name] = v; native.setLoopVolume({ name, volume: v }); } return; }
-  const l = loops[name]; if (!l) return; l.vol = v;
-  if (l.gain && ctx) l.gain.gain.setTargetAtTime(v, ctx.currentTime, .15);
+  const l = loops[name]; if (!l || l.vol === v) return;
+  l.vol = v; sendVolume(name, l);
+}
+function sendVolume(name, l) {
+  const volume = l.vol * level.bgm;
+  if (native) native.setLoopVolume({ name, volume });
+  else if (l.gain && ctx) l.gain.gain.setTargetAtTime(volume, ctx.currentTime, .15);
+}
+// The player's volume settings, on top of the volumes the game asks for (1 = as mixed).
+export function setLevels(bgm, se) {
+  level.bgm = bgm; level.se = se;
+  for (const [name, l] of Object.entries(loops)) sendVolume(name, l);
 }

@@ -1,5 +1,5 @@
 import {readSave,set,SAVE_KEY} from './save.js';
-import {settings,scales,runSpeeds} from './settings.js';
+import {settings,scales,runSpeeds,loudness} from './settings.js';
 import {layout} from './layout.js';
 import {V} from './version.js';
 import {gltfLoader, loadTexture, texturesReady} from './loaders.js';
@@ -8,7 +8,7 @@ import {createSky} from './sky.js';
 import {createMaterials, addTileUV} from './materials.js';
 import {createDoors, leafSide} from './doors.js';
 import {createToys} from './toys.js';
-import {startBgm, playSe, setLoopVolume} from './bgm.js';
+import {startBgm, playSe, setLoopVolume, setLevels} from './bgm.js';
 import {createChase} from './zombie.js';
 import {createFlashlight} from './flashlight.js';
 import {createDoorProps} from './doorprops.js';
@@ -69,6 +69,15 @@ let pixelRatio = Math.min(devicePixelRatio || 1, 2);
 const keys = new Set();
 const joy = { active: false, id: null, x: 0, y: 0, cx: 0, cy: 0 };
 
+const applyVolume = () => setLevels(loudness[settings.bgm - 1], loudness[settings.se - 1]);
+applyVolume();
+// A changed volume is heard at once: the music by itself, the effects by the sound of a lock whenever the knob comes to rest
+// (not on the way, where a louder one would cover the one to judge).
+let sample;
+function settingChanged(name) {
+  applyVolume(); if (name !== 'se') return;
+  clearTimeout(sample); sample = setTimeout(() => playSe('unlock'), 90);
+}
 // The first tap starts the music, so it is asked for before anything else.
 startBgm('audio/bgm_loop.wav' + V, undefined,
   Object.fromEntries(['door', 'step', 'unlock', 'clown', 'toys', 'lift'].map(name => [name, `audio/se_${name}.wav${V}`])),
@@ -219,7 +228,7 @@ async function initGameplay() {
     const d=room.door;d.toggle=()=>{if(d.open || game.unlock(id))d.swing();};
   }
   flashlight=createFlashlight(scene,camera);await flashlight.ready;
-  game=createGame({inPicture,changeLanguage,save:saveGame,playSe,beforeLeftLift:()=>chase.checkpoint(), ending:()=>!!chase?.ended,data,scene,camera,rooms,flashlight,doorObjects:specialDoors,jump:setGamePose,debug:params.get('debug')==='1',renderer,canReach:(position,room)=>{
+  game=createGame({inPicture,changeLanguage,save:saveGame,playSe,settingChanged,beforeLeftLift:()=>chase.checkpoint(), ending:()=>!!chase?.ended,data,scene,camera,rooms,flashlight,doorObjects:specialDoors,jump:setGamePose,debug:params.get('debug')==='1',renderer,canReach:(position,room)=>{
     const target=new THREE.Vector3(...position),distance=camera.position.distanceTo(target);
     if(distance>4.5 || (room && !rooms[room].root.visible))return false;
     const r=new THREE.Raycaster(camera.position,target.sub(camera.position).normalize(),.01,distance-.25);

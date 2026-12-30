@@ -222,12 +222,12 @@
         "position": [
           0.85,
           1.65,
-          4.8
+          5.25
         ],
         "target": [
           -90,
           1.65,
-          4.8
+          5.25
         ],
         "fov": 62
       },
@@ -998,6 +998,8 @@
     "languageLabel": "言語",
     "moveSpeedLabel": "移動速度",
     "lookSensitivityLabel": "視点の感度",
+    "bgmVolumeLabel": "BGMの音量",
+    "seVolumeLabel": "SEの音量",
     "saveLabel": "セーブ",
     "saveQuestion": "セーブしますか？",
     "savedMessage": "セーブしました。",

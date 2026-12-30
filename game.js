@@ -23,7 +23,7 @@ const PICKUPS = {medallion: buildMedallionPickup, plate: (renderer, d) => buildP
 const WALL_PROPS = {painting: (renderer, d) => buildPainting(renderer, d, hallEnv(renderer)), medalPanel: buildMedalPanel, cardReader: buildCardReader};
 
 // Content lives in story.json; snapshots contain only gameplay state.
-export function createGame({inPicture, changeLanguage, save, playSe, beforeLeftLift, ending, data, scene, camera, rooms, doorObjects, jump, debug, canReach, renderer, flashlight}) {
+export function createGame({inPicture, changeLanguage, settingChanged, save, playSe, beforeLeftLift, ending, data, scene, camera, rooms, doorObjects, jump, debug, canReach, renderer, flashlight}) {
   const state = {items: [], used: [], flags: [], inserted: {}, placements: {}, selected: null};
   const objects = new Map(), listeners = new Set();
   const ui = document.createElement('div'); ui.id = 'gameUI';
@@ -138,7 +138,7 @@ export function createGame({inPicture, changeLanguage, save, playSe, beforeLeftL
   hintButton.addEventListener('pointerdown',e=>e.stopPropagation());hintButton.onclick=e=>{consume(e);ask(data.messages.hintQuestion,()=>say(currentHint(),true));};   // the pause message freezes time until answered
   ui.append(hintButton);
   const ask=(question,yes)=>{captionChoice=yes;say(question,true);};
-  const settingsUI=createSettings({ui,data,changeLanguage,
+  const settingsUI=createSettings({ui,data,changeLanguage,settingChanged,
     save:()=>ask(data.messages.saveQuestion,()=>{save().then(ok=>{if(ok)say(data.messages.savedMessage,true);});}),
     giveUp:()=>ask(data.messages.giveUpQuestion,()=>{const url=new URL(location.href);url.searchParams.delete('check');url.searchParams.delete('debug');location.replace(url);}),
     blocked:()=>ending()||doorMessage||presentation.active||inventoryPhase!=='closed'||blackoutPhase!=='idle'});

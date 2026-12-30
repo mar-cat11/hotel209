@@ -79,5 +79,6 @@
 #settingsScreen section{width:min(88vw,440px);max-height:90dvh;overflow:auto;padding:22px;background:#101616f5;border:1px solid #67726a;border-radius:5px;outline:none}
 #settingsTitle{margin:0 0 24px;font-size:22px;font-weight:500;text-align:center}
 .settingsRow{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:20px 0;font-size:15px}.settingsRow>span{width:100%}.settingsRow input{flex:1;min-width:0;accent-color:#c0ad88;touch-action:pan-x}.settingsRow output{width:16px;text-align:center}
+@media(max-height:780px){.settingsRow{margin:15px 0}.settingsRow>span{width:36%}}   /* low screens: label and slider share a line, so Close stays in view */
 .settingsLanguage{display:flex;gap:10px}#privacyLink{display:block;margin-top:18px;text-align:center;font-size:12px;color:#9a9484}.settingsActions{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:26px}#gameUI .settingsActions button{min-width:180px;padding:10px 12px;font-size:14px}#gameUI .settingsActions #settingsClose{margin-top:6px;border-color:transparent;background:none}
 #caption.objective{animation:objectiveIn .5s ease-out both}@keyframes objectiveIn{from{opacity:0}}#caption .objectiveLabel{font-size:.72em;letter-spacing:.12em;color:#c0ad88}

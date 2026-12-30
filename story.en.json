@@ -50,6 +50,8 @@
     "languageLabel": "Language",
     "moveSpeedLabel": "Move Speed",
     "lookSensitivityLabel": "Look Sensitivity",
+    "bgmVolumeLabel": "Music Volume",
+    "seVolumeLabel": "Sound Effects Volume",
     "saveLabel": "Save",
     "saveQuestion": "Save the game?",
     "savedMessage": "Game saved.",

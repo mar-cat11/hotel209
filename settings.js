@@ -1,9 +1,11 @@
 export const scales=[.6,.8,1,1.25,1.5];
 // Move Speed changes running only; walking stays 1.4 m/s.
 export const runSpeeds=[1.6,1.9,2.2,2.6,3];
-export const settings={speed:3,sensitivity:3};
+// Volume of the music and of the sound effects, in steps that sound alike; 4 is the game as mixed.
+export const loudness=[.1,.32,.62,1,1.45];
+export const settings={speed:3,sensitivity:3,bgm:4,se:4};
 try{const saved=JSON.parse(localStorage.getItem('hotel-settings'));for(const k of Object.keys(settings))if(Number.isInteger(saved?.[k])&&saved[k]>=1&&saved[k]<=5)settings[k]=saved[k];}catch{}
-export function createSettings({ui,data,changeLanguage,save,giveUp,blocked}){
+export function createSettings({ui,data,changeLanguage,settingChanged,save,giveUp,blocked}){
   const button=document.createElement('button');button.id='settingsButton';button.type='button';button.hidden=true;button.setAttribute('aria-expanded','false');
   button.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="m13 3 6 0 1 4 3 2 4-1 3 5-3 3 0 3 3 3-3 5-4-1-3 2-1 4-6 0-1-4-3-2-4 1-3-5 3-3 0-3-3-3 3-5 4 1 3-2Z" transform="translate(2 -1) scale(.9)" fill="#0006" stroke="#c0ad88" stroke-width="2"/><circle cx="16" cy="16" r="5" fill="none" stroke="#c0ad88" stroke-width="2"/></svg>';
   const screen=document.createElement('div');screen.id='settingsScreen';screen.hidden=true;
@@ -14,6 +16,7 @@ export function createSettings({ui,data,changeLanguage,save,giveUp,blocked}){
       <button type="button" data-language="ja">日本語</button><button type="button" data-language="en">English</button>
     </div></div>
     ${slider('moveSpeed','moveSpeedLabel')}${slider('lookSensitivity','lookSensitivityLabel')}
+    ${slider('bgmVolume','bgmVolumeLabel')}${slider('seVolume','seVolumeLabel')}
     <div class="settingsActions">
       <button id="saveButton" type="button" data-text="saveLabel"></button>
       <button id="giveUpButton" type="button" data-text="giveUpLabel"></button>
@@ -32,12 +35,15 @@ export function createSettings({ui,data,changeLanguage,save,giveUp,blocked}){
   screen.onpointerdown=e=>e.stopPropagation();screen.onclick=e=>e.stopPropagation();
   screen.querySelector('#settingsClose').onclick=close;
   for(const b of screen.querySelectorAll('[data-language]'))b.onclick=()=>{changeLanguage(b.dataset.language);refresh();};
-  for(const [id,k] of [['moveSpeed','speed'],['lookSensitivity','sensitivity']]){
+  for(const [id,k] of [['moveSpeed','speed'],['lookSensitivity','sensitivity'],['bgmVolume','bgm'],['seVolume','se']]){
     const input=screen.querySelector('#'+id),output=input.nextElementSibling;input.value=output.value=settings[k];
     input.oninput=()=>{
       settings[k]=Number(input.value);output.value=input.value;
       try{localStorage.setItem('hotel-settings',JSON.stringify(settings));}catch{}
+      settingChanged(k);
     };
+    let touched;   // touching the knob without moving it lets the effects be heard too
+    input.onpointerdown=()=>{touched=input.value;};input.onpointerup=()=>{if(input.value===touched)settingChanged(k);};
   }
   // Save and Back to Title close the panel and ask with the usual yes/no caption.
   screen.querySelector('#saveButton').onclick=()=>{close();save();};
